@@ -584,8 +584,59 @@
   // ---------- opening ----------
   const perchedBird = $('env-bird');
   const perchedBirdArt = perchedBird.querySelector('img');
-  const beakGrip = {x: 0.875, y: 0.17};
-  const birdHopPivot = '56% 68%';
+  // Where the bird's feet are, as a fraction of its box: it lands on, grips and carries the card by them.
+  const feetGrip = {x: 0.545, y: 0.672};
+  const birdHopPivot = '54.5% 73.8%';
+  const placeAt = (x, y) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+
+  // Wings open while the bird is in the air during a hop, then fold as it lands.
+  let birdMotion = 0;
+  async function hopWings(bird, airborne) {
+    const run = birdMotion;
+    bird.dataset.pose = 'land-1';
+    await wait(airborne);
+    if (run !== birdMotion) return;
+    bird.dataset.pose = 'land-2';
+    await wait(150);
+    if (run !== birdMotion) return;
+    delete bird.dataset.pose;
+  }
+
+  // A real landing: a small crouch, take-off with wingbeats, slowing down above the spot, then a flare with the wings
+  // thrown forward and legs reaching, touchdown with a dip as the legs absorb it, and the wings folding.
+  async function flyAndLand(bird, from, to, size) {
+    const run = birdMotion;
+    try {
+      await flyAndLandSteps(bird, from, to, size, run);
+      return run === birdMotion;
+    } catch (interrupted) {
+      // Skip, close or a new opening cancelled the flight part-way; the reset puts the bird back.
+      return false;
+    }
+  }
+  async function flyAndLandSteps(bird, from, to, size, run) {
+    const art = bird.querySelector('img');
+    art.style.transformOrigin = birdHopPivot;
+    await animate(art, [{transform: 'none'}, {transform: 'scale(1.05,.86)'}, {transform: 'none'}], {duration: 170, easing: 'ease-in-out'}).finished;
+    art.getAnimations().forEach(animation => animation.cancel());
+    if (run !== birdMotion) return;
+    bird.classList.add('is-flapping');
+    const above = {x: to.x - size * 0.35, y: to.y - size * 0.42};
+    await animate(bird, [
+      {transform: placeAt(from.x, from.y)},
+      {transform: placeAt((from.x + above.x) / 2, Math.min(from.y, above.y) - size * 0.45), offset: 0.55},
+      {transform: placeAt(above.x, above.y)}
+    ], {duration: 620, easing: 'cubic-bezier(.3,.55,.35,1)'}).finished;
+    if (run !== birdMotion) return;
+    bird.classList.remove('is-flapping');
+    const touchdown = [[0, to.x - size * 0.1, to.y - size * 0.15, 130], [1, to.x, to.y + size * 0.035, 110], [2, to.x, to.y, 160]];
+    for (const [frame, x, y, duration] of touchdown) {
+      if (run !== birdMotion) return;
+      bird.dataset.pose = `land-${frame}`;
+      await animate(bird, [{transform: getComputedStyle(bird).transform}, {transform: placeAt(x, y)}], {duration, easing: 'ease-out'}).finished;
+    }
+    delete bird.dataset.pose;
+  }
 
   function cubicBezier(x1, y1, x2, y2) {
     const along = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
@@ -647,6 +698,7 @@
         ? [{transform: birdPose}, {transform: birdOnTheBow}]
         : [{transform: birdPose}, {transform: 'translate(-30%,-22%)', offset: .45}, {transform: birdOnTheBow}],
       {duration: 520, easing: 'ease-in-out'});
+      hopWings(perchedBird, 360);
       await wait(380);
       if (state !== 'opening') return;
 
@@ -672,20 +724,16 @@
       await wait(1700);
       if (state !== 'opening') return;
 
-      // As the flap settles, the bird flutters up and takes the top edge of the letter in its beak.
+      // As the flap settles, the bird takes off from the bow and lands on the top edge of the letter.
       const envRect = envelope.getBoundingClientRect();
       const letterRect = letter.getBoundingClientRect();
       const birdWidth = perchedBird.offsetWidth, birdHeight = perchedBird.offsetHeight;
-      const gripX = letterRect.left + letterRect.width / 2 - (envRect.left + perchedBird.offsetLeft + birdWidth * beakGrip.x);
-      const gripY = letterRect.top + birdHeight * 0.03 - (envRect.top + perchedBird.offsetTop + birdHeight * beakGrip.y);
+      const gripX = letterRect.left + letterRect.width / 2 - (envRect.left + perchedBird.offsetLeft + birdWidth * feetGrip.x);
+      const gripY = letterRect.top + birdHeight * 0.02 - (envRect.top + perchedBird.offsetTop + birdHeight * feetGrip.y);
       const bow = currentTranslation(perchedBird);
       perchedBirdArt.getAnimations().forEach(animation => animation.cancel());
-      perchedBird.classList.add('is-flapping');
-      const birdReachesLetter = animate(perchedBird, [
-        {transform: `translate(${bow.x}px, ${bow.y}px)`},
-        {transform: `translate(${(bow.x + gripX) / 2}px, ${Math.min(bow.y, gripY) - birdHeight * 0.35}px)`, offset: .55},
-        {transform: `translate(${gripX}px, ${gripY}px)`}
-      ], {duration: 650, easing: 'ease-in-out'}).finished;
+      delete perchedBird.dataset.pose;
+      const birdReachesLetter = flyAndLand(perchedBird, bow, {x: gripX, y: gripY}, birdHeight);
 
       await flapOpening.finished;
       if (state !== 'opening') return;
@@ -698,16 +746,33 @@
         {opacity: 0, transform: 'translate(-50%,-60%) scale(1.25)'}
       ], {duration: 2600, easing: 'ease-in-out'});
       flyFlock();
-      await birdReachesLetter;
-      if (state !== 'opening') return;
-      await wait(150);
+      if (!(await birdReachesLetter) || state !== 'opening') return;
+      // it leans down over the edge to take hold
+      perchedBirdArt.style.transformOrigin = birdHopPivot;
+      await animate(perchedBirdArt, [{transform: 'none'}, {transform: 'rotate(14deg)', offset: 0.45}, {transform: 'rotate(10deg)', offset: 0.7}, {transform: 'none'}], {duration: 320, easing: 'ease-in-out'}).finished;
+      perchedBirdArt.getAnimations().forEach(animation => animation.cancel());
       if (state !== 'opening') return;
 
-      // The bird pulls the letter up out of the envelope.
+      // It grips the edge, tests the weight with a burst of wingbeats (the letter shifts), settles, then lifts it out,
+      // wings working harder and the climb slow to start under the weight.
       const rise = envRect.height * 0.62;
-      const letterLift = {duration: 1500, easing: cardFlightEasing};
-      animate(perchedBird, [{transform: `translate(${gripX}px, ${gripY}px)`}, {transform: `translate(${gripX}px, ${gripY - rise}px)`}], letterLift);
+      const tug = birdHeight * 0.07;
+      perchedBird.classList.add('is-flapping', 'is-straining');
+      animate(perchedBird, [{transform: placeAt(gripX, gripY)}, {transform: placeAt(gripX, gripY - tug)}, {transform: placeAt(gripX, gripY)}], {duration: 360, easing: 'ease-in-out'});
+      await animate(letter, [{transform: 'translateY(0)'}, {transform: `translateY(${-tug}px)`}, {transform: 'translateY(0)'}], {duration: 360, easing: 'ease-in-out'}).finished;
+      if (state !== 'opening') return;
+      perchedBird.classList.remove('is-flapping', 'is-straining');
+      await wait(120);
+      if (state !== 'opening') return;
+      perchedBird.classList.add('is-flapping', 'is-straining');
+      const letterLift = {duration: 1400, easing: 'cubic-bezier(.5,0,.2,1)'};
+      animate(perchedBird, [
+        {transform: placeAt(gripX, gripY)},
+        {transform: placeAt(gripX + birdWidth * 0.02, gripY - rise * 0.5), offset: 0.55},
+        {transform: placeAt(gripX, gripY - rise)}
+      ], letterLift);
       await animate(letter, [{transform: 'translateY(0)'}, {transform: `translateY(${-rise}px)`}], letterLift).finished;
+      perchedBird.classList.remove('is-straining');
 
       if (state !== 'opening') return;
       const from = letter.getBoundingClientRect();
@@ -813,6 +878,7 @@
     if (state !== 'opening') return;
     // Cancelling the current await cannot let later opening phases run.
     state = 'deck';
+    birdMotion += 1;
     sealed.getAnimations({subtree: true}).forEach(animation => animation.cancel());
     document.querySelectorAll('.flying-card').forEach(card => { card.getAnimations().forEach(animation => animation.cancel()); card.remove(); });
     stage.querySelectorAll('.stage-veil').forEach(veil => veil.remove());
@@ -907,7 +973,9 @@
     removeCarryingBirds();
     perchedBird.style.visibility = '';
     perchedBirdArt.style.transformOrigin = '';
-    perchedBird.classList.remove('is-flapping');
+    perchedBird.classList.remove('is-flapping', 'is-straining');
+    delete perchedBird.dataset.pose;
+    birdMotion += 1;
     envWrap.style.transform = '';
     sealedLayers.forEach(layer => { layer.style.transform = ''; });
     flap.style.visibility = '';
