@@ -462,11 +462,14 @@
   let filmWanted = false;
 
   let fadeToken = 0;
+  // The song plays from the seal tap through the film and the pages; only closing the card fades it out.
   function startScore() {
+    const songStillPlaying = !score.paused && !score.ended && !scoreStopping;
     fadeToken += 1;
-    try { score.currentTime = 0; } catch (error) { /* not seekable yet */ }
-    score.volume = 1;
+    try { score.volume = 1; } catch (error) { /* iOS keeps volume read-only */ }
     score.muted = !soundOn;
+    if (songStillPlaying) return;
+    try { score.currentTime = 0; } catch (error) { /* not seekable yet */ }
     const attempt = score.play();
     if (attempt && attempt.catch) attempt.catch(() => { scoreBlocked = true; applySound(); });
   }
@@ -500,18 +503,48 @@
     setTimeout(stop, ms + 150);
   }
 
+  const musicToggle = $('music-toggle');
   function applySound() {
     score.muted = !soundOn;
     storyVideo.muted = !(soundOn && scoreBlocked);
     const button = $('sound-toggle');
     button.textContent = soundOn ? '♪ Sound on' : '♪ Sound off';
     button.setAttribute('aria-pressed', String(soundOn));
+    const songAudible = soundOn && !score.paused;
+    musicToggle.querySelector('span').textContent = songAudible ? 'Music on' : 'Music off';
+    musicToggle.setAttribute('aria-pressed', String(songAudible));
   }
   $('sound-toggle').addEventListener('click', () => { soundOn = !soundOn; applySound(); });
+  musicToggle.addEventListener('click', () => {
+    if (soundOn && !score.paused) { soundOn = false; applySound(); return; }
+    soundOn = true;
+    if (score.paused) {
+      fadeToken += 1;
+      try { score.volume = 1; } catch (error) { /* iOS keeps volume read-only */ }
+      if (score.ended) score.currentTime = 0;
+      score.play().catch(() => {});
+    }
+    applySound();
+  });
+  score.addEventListener('play', () => { musicToggle.hidden = false; applySound(); });
+  score.addEventListener('pause', applySound);
+
+  let songPausedWhileHidden = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (score.paused) return;
+      songPausedWhileHidden = true;
+      scoreStopping = true;
+      score.pause();
+    } else if (songPausedWhileHidden) {
+      songPausedWhileHidden = false;
+      if (['opening', 'film', 'deck'].includes(state)) score.play().catch(() => {});
+    }
+  });
 
   function chooseStoryLayout() {
     const portrait = window.innerHeight >= window.innerWidth;
-    const wanted = portrait ? 'assets/our-story-mobile-wc7.mp4' : 'assets/our-story-wc7.mp4';
+    const wanted = portrait ? 'assets/our-story-mobile-wc9.mp4' : 'assets/our-story-wc9.mp4';
     filmScreen.dataset.layout = portrait ? 'portrait' : 'landscape';
     storyVideo.poster = portrait ? 'assets/story-mobile-poster-wc4.jpg' : 'assets/story-poster-wc4.jpg';
     if (storySource.getAttribute('src') !== wanted && storyVideo.paused) {
@@ -678,7 +711,6 @@
     if (reducedMotion.matches) {
       finishOpening();
       showDeck(1);
-      fadeOutScore(600);
       return;
     }
 
@@ -856,7 +888,6 @@
     if (state !== 'opening') return;
     if (storySeen) {
       finishOpening(flyer);
-      fadeOutScore(1600);
       showDeck(1);
     } else {
       playStory();
@@ -884,7 +915,6 @@
     stage.querySelectorAll('.stage-veil').forEach(veil => veil.remove());
     finishOpening();
     showDeck(1);
-    fadeOutScore(600);
   });
 
   // ---------- our story, full screen ----------
@@ -945,7 +975,6 @@
     body.classList.remove('is-playing-story');
     filmWanted = false;
     storyVideo.pause();
-    fadeOutScore(1600);
     filmScreen.classList.remove('is-visible');
     filmScreen.hidden = true;
     showDeck(currentPage || 1);
@@ -1064,6 +1093,10 @@
     $('deck-prev').disabled = false;
     $('deck-prev').setAttribute('aria-label', n === 1 ? 'Close the invitation into its envelope' : 'Previous page');
     $('deck-next').disabled = n === pageCount;
+    $('turn-back-label').textContent = n === 1 ? 'Envelope' : 'Previous';
+    $('turn-back').setAttribute('aria-label', n === 1 ? 'Back to the envelope' : 'Back to the previous page');
+    $('turn-cue').disabled = n === pageCount;
+    $('page-count').textContent = `${n} of ${pageCount}`;
     leaves.forEach((leaf, index) => { leaf.setAttribute('aria-hidden', String(index !== n - 1)); leaf.inert = index !== n - 1; });
     $('rsvp-button').classList.toggle('is-hidden', n === pageCount);
   }
@@ -1298,19 +1331,25 @@
     if (direction < 0 && currentPage === 1) { closeCard(); return; }
     goToPage(currentPage + direction, {animate: false});
     book.focus({preventScroll: true});
-    live.textContent = `Page ${currentPage} of ${pageCount}: ${['Invitation', 'Wedding details', 'Blessings and compliments', 'RSVP'][currentPage - 1]}.`;
+    announcePage();
   }
   $('deck-prev').addEventListener('click', () => turnFromPageControl(-1));
   $('deck-next').addEventListener('click', () => turnFromPageControl(1));
+  const announcePage = () => {
+    live.textContent = `Page ${currentPage} of ${pageCount}: ${['Invitation', 'Wedding details', 'Blessings and compliments', 'RSVP'][currentPage - 1]}.`;
+  };
+  // Quick repeated Previous taps step back a page each, but the one that lands on page 1 mid-flip must not also close the card.
   $('turn-back').addEventListener('click', () => {
-    if (state !== 'deck' || currentPage <= 1) return;
+    if (state !== 'deck') return;
+    if (currentPage === 1) { if (flights.size === 0) closeCard(); return; }
     goToPage(currentPage - 1);
+    announcePage();
   });
-  const turnCue = $('turn-cue');
-  if (turnCue) turnCue.addEventListener('click', () => {
+  $('turn-cue').addEventListener('click', () => {
     if (state !== 'deck' || currentPage >= pageCount) return;
     pageGuideLearned = true;
     goToPage(currentPage + 1);
+    announcePage();
   });
   book.addEventListener('keydown', event => {
     if (event.target.closest('input, textarea, select')) return;

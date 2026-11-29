@@ -26,10 +26,10 @@
   <link rel="stylesheet" href="parents-handover.css?v=bluebird-4">
   <link rel="stylesheet" href="real-flowers.css?v=bluebird-4">
   <link rel="stylesheet" href="bluebird.css?v=bluebird-6">
-  <link rel="stylesheet" href="bluebird-art.css?v=bluebird-21">
+  <link rel="stylesheet" href="bluebird-art.css?v=bluebird-26">
   <link rel="stylesheet" href="bluebird-rsvp.css?v=rsvp-2">
-  <link rel="stylesheet" href="bird-motion.css?v=bluebird-24">
-  <script src="app.js?v=bluebird-24" defer></script>
+  <link rel="stylesheet" href="bird-motion.css?v=pluck-1">
+  <script src="app.js?v=bluebird-26" defer></script>
 </head>
 <body class="is-sealed theme-bluebird" data-handover="off" data-page-guide="off">
 
@@ -85,7 +85,7 @@
 
   <div class="film-screen" id="film-screen" hidden>
     <video id="story-video" playsinline muted preload="none" poster="assets/story-mobile-poster-wc4.jpg" aria-label="Our story: Rukhshana, Ruzbeh, and the road they are taking together">
-      <source id="story-source" src="assets/our-story-mobile-wc7.mp4" type="video/mp4">
+      <source id="story-source" src="assets/our-story-mobile-wc9.mp4" type="video/mp4">
     </video>
     <div class="film-controls">
       <button class="chip chip--ghost" id="sound-toggle" type="button" aria-pressed="true">♪ Sound on</button>
@@ -151,7 +151,9 @@
           <section class="page print-page" id="families" aria-label="Page 3 of 4">
             <div class="print-canvas print-families">
               <img class="print-frame" fetchpriority="low" decoding="async" src="assets/art/bluebird/frame-families.webp?v=bluebird-10" data-groom-src="assets/art/bluebird/frame-families-groom.webp?v=bluebird-7" alt="Watercolour of the silver ses tray with flowers." draggable="false">
-              <span class="page-bird page-bird--3" aria-hidden="true"><img src="assets/art/bluebird/env-bird.webp?v=bluebird-22" alt="" draggable="false"><span class="bird-flight"></span><span class="bird-land"></span><img class="bird-blossom" src="assets/art/bluebird/blossom.webp?v=bluebird-11" alt="" draggable="false"></span>
+              <img class="vine-gap vine-gap--bride" src="assets/art/bluebird/vine-gap.webp?v=pluck-1" alt="" draggable="false">
+              <img class="vine-gap vine-gap--groom" src="assets/art/bluebird/vine-gap-groom.webp?v=pluck-1" alt="" draggable="false">
+              <span class="page-bird page-bird--3" aria-hidden="true"><img src="assets/art/bluebird/env-bird.webp?v=bluebird-22" alt="" draggable="false"><span class="bird-flight"></span><span class="bird-land"></span><img class="bird-blossom" src="assets/art/bluebird/vine-flower.webp?v=pluck-1" alt="" draggable="false"></span>
               <img class="fall-petal fall-petal--1" src="assets/art/bluebird/petal-1.webp?v=bluebird-11" alt="" draggable="false">
               <img class="fall-petal fall-petal--2" src="assets/art/bluebird/petal-2.webp?v=bluebird-11" alt="" draggable="false">
               <img class="fall-petal fall-petal--3" src="assets/art/bluebird/petal-3.webp?v=bluebird-11" alt="" draggable="false">
@@ -195,7 +197,7 @@
                 <label class="p-choice"><input type="radio" name="attending" value="yes" required><svg class="attendance-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9ZM10 21h4M12 1v2M2 5 4 7M22 5l-2 2"/></svg><span><b>We’ll be there</b><small>Count us in</small></span></label>
                 <label class="p-choice"><input type="radio" name="attending" value="no" required><svg class="attendance-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span><b>Can’t make it</b><small>Sending our love</small></span></label>
               </div>
-              <figure class="rs-couple"><img fetchpriority="low" decoding="async" src="assets/art/bluebird/couple-cafe.webp?v=bluebird-13" alt="Rukhshana and Ruzbeh at a little cafe table, coffee for him and matcha for her" draggable="false"><span class="page-bird page-bird--4" aria-hidden="true"><img src="assets/art/bluebird/env-bird.webp?v=bluebird-22" alt="" draggable="false"><span class="bird-flight"></span><span class="bird-land"></span></span></figure>
+              <figure class="rs-couple"><img fetchpriority="low" decoding="async" src="assets/art/bluebird/couple-drive.webp?v=bluebird-25" alt="Rukhshana and Ruzbeh driving off in a pale blue convertible with roses on the bonnet" draggable="false"><span class="page-bird page-bird--4" aria-hidden="true"><img src="assets/art/bluebird/env-bird.webp?v=bluebird-22" alt="" draggable="false"><span class="bird-flight"></span><span class="bird-land"></span></span></figure>
               </section>
               <section class="rs-step" data-step="1" aria-label="Your party" hidden>
                 <div class="p-more" id="attending-fields">
@@ -238,8 +240,12 @@
       <button class="bar-button" id="close-card" type="button" aria-label="Close the card">✕<span>Close</span></button>
       <button class="bar-button" id="story-button" type="button">▸<span>Our story</span></button>
     </div>
-    <button class="turn-cue" id="turn-cue" type="button" aria-label="Turn to the next page"><span>Next page</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
-    <button class="turn-cue turn-cue--back" id="turn-back" type="button" aria-label="Back to the previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5l6-6 6 6"/></svg><span>Previous page</span></button>
+    <nav class="page-nav" aria-label="Card pages">
+      <button class="turn-cue turn-cue--back" id="turn-back" type="button" aria-label="Back to the previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5l6-6 6 6"/></svg><span id="turn-back-label">Previous</span></button>
+      <span class="page-count" id="page-count" aria-hidden="true">1 of 4</span>
+      <button class="turn-cue" id="turn-cue" type="button" aria-label="Turn to the next page"><span>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
+    </nav>
+    <button class="music-toggle" id="music-toggle" type="button" aria-pressed="true" aria-label="Music" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Music on</span></button>
     <div class="bottombar">
       <p class="swipe-hint" id="swipe-hint" aria-hidden="true">Swipe up or tap ↓ for the next page, swipe down to go back</p>
       <div class="bottombar-row">
@@ -257,7 +263,7 @@
 
   <div class="guide-actor" id="guide-actor" aria-hidden="true" hidden><span class="guide-reach" id="guide-reach"></span><i class="guide-tap-ripple"></i></div>
 
-  <audio id="score" src="assets/score.m4a?v=15" preload="none"></audio>
+  <audio id="score" src="assets/ocean-view.m4a?v=ocean-1" preload="none"></audio>
   <div class="sr-only" id="live" aria-live="polite"></div>
 </body>
 </html>

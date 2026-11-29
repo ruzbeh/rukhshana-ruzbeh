@@ -1,6 +1,6 @@
 /* Art-side rules for the bluebird variant (owned by the art pipeline in bluebird-art/). The bird's sprites and motion are in bird-motion.css. */
 /* Cover header: the design's own Farohar, WEDDING lettering and gold rule (cut from the owner's page). */
-.sealed-head .sealed-emblem{left:39.844%;top:15.549%;width:25%;filter:drop-shadow(0 1px 1px #7a4a1238)}
+.sealed-head .sealed-emblem{left:39.944%;top:15.549%;width:24.8%;filter:drop-shadow(0 1px 1px #7a4a1238)}
 .cover-wedding{left:35.938%!important;right:auto!important;top:28.406%!important;width:33.936%;padding:0!important;transform:none!important;line-height:0!important;font-size:0!important}
 .cover-wedding img,.cover-rule{display:block;width:100%;height:auto;pointer-events:none;user-select:none;-webkit-user-select:none}
 .cover-rule{position:absolute;left:35.449%;top:41.315%;width:34.277%}
@@ -13,28 +13,44 @@
 .print-families:not(.print-families--groom) .print-people{color:transparent}
 .print-families:not(.print-families--groom) .print-people img{opacity:0}
 
-/* Farohar: a crisp painted rendering of the family's own emblem, centred where the design has its emblem. */
+/* Farohar: a crisp painted rendering of the family's own emblem, centred where the design has its emblem.
+   One size everywhere: 24.8% of the card's width on the envelope, every printed page and the RSVP page. */
 .print-canvas .print-emblem{filter:drop-shadow(0 1px 1px #7a4a1238)}
-.print-invitation .print-emblem{left:37.331%;top:15.315%;width:24.565%}
-.print-details .print-emblem{left:39.844%;top:4.838%;width:24.805%}
-.print-families .print-emblem{left:37.137%;top:4.662%;width:24.758%}
+.print-invitation .print-emblem{left:37.214%;top:15.25%;width:24.8%}
+.print-details .print-emblem{left:39.846%;top:4.838%;width:24.8%}
+#rsvp .rs-masthead>.rs-card-emblem{width:calc(24.8 * var(--u));max-width:none}
+.print-families .print-emblem{left:37.116%;top:4.65%;width:24.8%}
 
 /* Shahenshahi Parsi date under the date row, in the card's italic serif (owner asked for it as on the earlier card). */
 .print-details .print-parsi-date{display:block;left:6%;top:31.4%;width:88%;margin:0;font:italic 500 calc(3.75 * var(--w))/1.2 var(--serif);letter-spacing:.01em;color:var(--ink);text-align:center;white-space:nowrap}
 
-/* Down indicator under the card on every page but the last: tap it, or swipe up, to turn the page. */
+/* Page navigation under the card on every page: Previous on the left (page 1: back to the envelope), the page count in
+   the middle, Next on the right (dimmed on the RSVP, the last page). Swipe up / down does the same. */
 .leaf:not([data-page="4"]) .print-page{touch-action:none}
 .stage .swipe-hint{display:none}
-.turn-cue{position:absolute;left:50%;top:calc(100% + 6px);z-index:30;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 14px;border:1px solid rgba(155,27,63,.35);border-radius:999px;background:rgba(255,250,244,.92);color:var(--ink);font:italic 600 14px/1 var(--serif);letter-spacing:.02em;transform:translateX(-50%);cursor:pointer;box-shadow:0 2px 6px rgba(90,40,50,.12);-webkit-tap-highlight-color:transparent;transition:opacity .4s}
+.page-nav{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;transition:opacity .4s}
+.turn-cue{position:relative;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 14px 0 16px;border:1px solid rgba(155,27,63,.35);border-radius:999px;background:rgba(255,250,244,.92);color:var(--ink);font:italic 600 14px/1 var(--serif);letter-spacing:.02em;white-space:nowrap;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(90,40,50,.12);-webkit-tap-highlight-color:transparent;transition:opacity .3s,box-shadow .3s}
+.turn-cue::before{content:"";position:absolute;inset:-7px -4px}
 .turn-cue svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:turn-cue-bounce 1.6s ease-in-out infinite}
 @keyframes turn-cue-bounce{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
-.stage.is-rsvp .turn-cue,body.is-sealed .turn-cue,body.is-playing-story .turn-cue{opacity:0;pointer-events:none}
+.turn-cue:disabled{opacity:.38;cursor:default;box-shadow:none}
+.turn-cue:disabled svg{animation:none}
+.page-count{font:italic 500 13px/1 var(--serif);letter-spacing:.04em;color:var(--gold-dark);white-space:nowrap}
+body.is-sealed .page-nav,body.is-playing-story .page-nav{opacity:0}
+body.is-sealed .page-nav .turn-cue,body.is-playing-story .page-nav .turn-cue{pointer-events:none}
 @media(prefers-reduced-motion:reduce){.turn-cue svg{animation:none}}
 
 /* RSVP: the one caricature of the couple, at a cafe table (coffee for him, matcha for her), painted from their Paris selfie.
    The painting's white paper is turned into transparency so the card paper shows through. The bluebird flies in and perches on the table. */
-#rsvp .rs-couple{position:relative;width:fit-content;margin:calc(2.4 * var(--u)) auto 0;padding:0;line-height:0}
-#rsvp .rs-couple>img{display:block;height:calc(25 * var(--u));width:auto;max-width:100%;user-select:none;-webkit-user-select:none}
+/* The full-size Farohar takes more room at the top, so the two reply tiles are a little shorter. */
+#rsvp .p-choices>.p-choice{min-height:calc(21 * var(--u));padding:calc(2 * var(--u));gap:calc(1.6 * var(--u))}
+#rsvp .rs-step[data-step="0"]:not([hidden]){gap:calc(2.4 * var(--u))}
+#rsvp .rs-step[data-step="0"] input[type=text]{min-height:calc(9.5 * var(--u))}
+/* RSVP: the couple's convertible picture as a small print, tilted as if tucked into the card; the bird lands on its top edge. */
+#rsvp .rs-couple{position:relative;width:fit-content;margin:calc(4.4 * var(--u)) auto 0;padding:0;line-height:0;transform:rotate(-2deg)}
+#rsvp .rs-couple>img{display:block;height:calc(23.5 * var(--u));width:auto;max-width:100%;filter:drop-shadow(0 1px 1.5px rgba(90,60,30,.3)) drop-shadow(0 3px 6px rgba(90,60,30,.12));user-select:none;-webkit-user-select:none}
+/* The narrowest phones wrap the reply tiles onto two lines, so the print is smaller there. */
+@container (max-width:320px){#rsvp .rs-couple{margin-top:calc(3.6 * var(--u))}#rsvp .rs-couple>img{height:calc(17.5 * var(--u))}}
 
 /* The flap lining is shown by app.js only once the flap has turned past upright (see openEnvelope). */
 .cover-card .flap-face--back{opacity:0}
@@ -52,9 +68,12 @@ body:not(.cover-ready) .cover-card .tap-hint{visibility:hidden}
 .print-invitation:has(#p-guest.is-long) .print-name--bride{margin-top:calc(2.6 * var(--w))!important}
 .print-invitation:has(#p-guest.is-long) .print-parents{margin-top:calc(4.8 * var(--w))!important}
 
-/* On the RSVP page the Next cue gives way to a Previous cue, so a guest can always get back to the card. */
-.turn-cue.turn-cue--back{opacity:0;pointer-events:none;padding:0 14px 0 12px}
-.turn-cue--back svg{animation-name:turn-cue-bounce-up}
-@keyframes turn-cue-bounce-up{0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}
-.stage.is-rsvp .turn-cue.turn-cue--back{opacity:1;pointer-events:auto}
-body.is-sealed .turn-cue.turn-cue--back,body.is-playing-story .turn-cue.turn-cue--back{opacity:0;pointer-events:none}
+.turn-cue.turn-cue--back{padding:0 16px 0 12px}
+.turn-cue--back svg{animation:none}
+/* Music pill above the card's top-right corner: the song keeps playing on the pages, so guests can mute it there. */
+.music-toggle{position:absolute;right:2px;bottom:calc(100% + 8px);z-index:30;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:1px solid rgba(155,27,63,.35);border-radius:999px;background:rgba(255,250,244,.92);color:var(--ink);font:italic 600 14px/1 var(--serif);letter-spacing:.02em;cursor:pointer;box-shadow:0 2px 6px rgba(90,40,50,.12);-webkit-tap-highlight-color:transparent;transition:opacity .4s,color .2s}
+.music-toggle[hidden]{display:none}
+.music-toggle svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.music-toggle[aria-pressed="false"]{color:#9a8579}
+.music-toggle[aria-pressed="false"] svg{opacity:.55}
+body.is-sealed .music-toggle,body.is-playing-story .music-toggle{opacity:0;pointer-events:none}
