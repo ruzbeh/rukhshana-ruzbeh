@@ -585,8 +585,8 @@
   const perchedBird = $('env-bird');
   const perchedBirdArt = perchedBird.querySelector('img');
   // Where the bird's feet are, as a fraction of its box: it lands on, grips and carries the card by them.
-  const feetGrip = {x: 0.545, y: 0.672};
-  const birdHopPivot = '54.5% 73.8%';
+  const feetGrip = {x: 0.549, y: 0.671};
+  const birdHopPivot = '54.9% 73.7%';
   const placeAt = (x, y) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 
   // Wings open while the bird is in the air during a hop, then fold as it lands.
@@ -621,7 +621,7 @@
     art.getAnimations().forEach(animation => animation.cancel());
     if (run !== birdMotion) return;
     bird.classList.add('is-flapping');
-    const above = {x: to.x - size * 0.35, y: to.y - size * 0.42};
+    const above = {x: to.x - size * 0.3, y: to.y - size * 0.36};
     await animate(bird, [
       {transform: placeAt(from.x, from.y)},
       {transform: placeAt((from.x + above.x) / 2, Math.min(from.y, above.y) - size * 0.45), offset: 0.55},
@@ -629,7 +629,7 @@
     ], {duration: 620, easing: 'cubic-bezier(.3,.55,.35,1)'}).finished;
     if (run !== birdMotion) return;
     bird.classList.remove('is-flapping');
-    const touchdown = [[0, to.x - size * 0.1, to.y - size * 0.15, 130], [1, to.x, to.y + size * 0.035, 110], [2, to.x, to.y, 160]];
+    const touchdown = [[0, to.x - size * 0.06, to.y - size * 0.09, 170], [1, to.x, to.y + size * 0.015, 100], [2, to.x, to.y, 120]];
     for (const [frame, x, y, duration] of touchdown) {
       if (run !== birdMotion) return;
       bird.dataset.pose = `land-${frame}`;
@@ -729,7 +729,7 @@
       const letterRect = letter.getBoundingClientRect();
       const birdWidth = perchedBird.offsetWidth, birdHeight = perchedBird.offsetHeight;
       const gripX = letterRect.left + letterRect.width / 2 - (envRect.left + perchedBird.offsetLeft + birdWidth * feetGrip.x);
-      const gripY = letterRect.top + birdHeight * 0.02 - (envRect.top + perchedBird.offsetTop + birdHeight * feetGrip.y);
+      const gripY = letterRect.top + birdHeight * 0.006 - (envRect.top + perchedBird.offsetTop + birdHeight * feetGrip.y);
       const bow = currentTranslation(perchedBird);
       perchedBirdArt.getAnimations().forEach(animation => animation.cancel());
       delete perchedBird.dataset.pose;
@@ -757,14 +757,14 @@
       // wings working harder and the climb slow to start under the weight.
       const rise = envRect.height * 0.62;
       const tug = birdHeight * 0.07;
-      perchedBird.classList.add('is-flapping', 'is-straining');
+      perchedBird.classList.add('is-flapping', 'is-straining', 'is-carrying');
       animate(perchedBird, [{transform: placeAt(gripX, gripY)}, {transform: placeAt(gripX, gripY - tug)}, {transform: placeAt(gripX, gripY)}], {duration: 360, easing: 'ease-in-out'});
       await animate(letter, [{transform: 'translateY(0)'}, {transform: `translateY(${-tug}px)`}, {transform: 'translateY(0)'}], {duration: 360, easing: 'ease-in-out'}).finished;
       if (state !== 'opening') return;
-      perchedBird.classList.remove('is-flapping', 'is-straining');
+      perchedBird.classList.remove('is-flapping', 'is-straining', 'is-carrying');
       await wait(120);
       if (state !== 'opening') return;
-      perchedBird.classList.add('is-flapping', 'is-straining');
+      perchedBird.classList.add('is-flapping', 'is-straining', 'is-carrying');
       const letterLift = {duration: 1400, easing: 'cubic-bezier(.5,0,.2,1)'};
       animate(perchedBird, [
         {transform: placeAt(gripX, gripY)},
@@ -821,8 +821,8 @@
       Object.assign(carrier.style, {left: `${birdRect.left}px`, top: `${birdRect.top}px`, width: `${birdRect.width}px`, height: `${birdRect.height}px`});
       body.append(carrier);
       perchedBird.style.visibility = 'hidden';
-      perchedBird.classList.remove('is-flapping');
-      carrier.classList.add('is-flapping');
+      perchedBird.classList.remove('is-flapping', 'is-carrying');
+      carrier.classList.add('is-flapping', 'is-carrying');
       const letGoAt = 0.78;
       const carrierPath = Array.from({length: 25}, (_, step) => {
         const time = step / 24;
@@ -973,7 +973,7 @@
     removeCarryingBirds();
     perchedBird.style.visibility = '';
     perchedBirdArt.style.transformOrigin = '';
-    perchedBird.classList.remove('is-flapping', 'is-straining');
+    perchedBird.classList.remove('is-flapping', 'is-straining', 'is-carrying');
     delete perchedBird.dataset.pose;
     birdMotion += 1;
     envWrap.style.transform = '';
