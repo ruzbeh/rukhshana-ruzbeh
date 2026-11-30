@@ -17,7 +17,11 @@
   const coverArt = [...document.querySelectorAll('#cover-card img:not(.env-letter)')].map(image => image.currentSrc || image.src)
     .concat([...document.querySelectorAll('.env-front, .flap-face--front')].map(layer => (getComputedStyle(layer).backgroundImage.match(/url\("?(.*?)"?\)/) || [])[1]).filter(Boolean));
   const coverLoaded = coverArt.map(source => new Promise(resolve => { const probe = new Image(); probe.onload = probe.onerror = resolve; probe.src = source; }));
-  Promise.race([Promise.all(coverLoaded), new Promise(resolve => setTimeout(resolve, 8000))]).then(() => body.classList.add('cover-ready'));
+  Promise.race([Promise.all(coverLoaded), new Promise(resolve => setTimeout(resolve, 8000))]).then(() => {
+    body.classList.add('cover-ready');
+    const film = document.getElementById('env-film');
+    if (film && !reducedMotion.matches) { film.preload = 'auto'; film.load(); }
+  });
   const sealed = $('sealed');
   const envelope = $('envelope');
   const envWrap = $('env-wrap');
@@ -635,42 +639,6 @@
     delete bird.dataset.pose;
   }
 
-  // A real landing: a small crouch, take-off with wingbeats, slowing down above the spot, then a flare with the wings
-  // thrown forward and legs reaching, touchdown with a dip as the legs absorb it, and the wings folding.
-  async function flyAndLand(bird, from, to, size) {
-    const run = birdMotion;
-    try {
-      await flyAndLandSteps(bird, from, to, size, run);
-      return run === birdMotion;
-    } catch (interrupted) {
-      // Skip, close or a new opening cancelled the flight part-way; the reset puts the bird back.
-      return false;
-    }
-  }
-  async function flyAndLandSteps(bird, from, to, size, run) {
-    const art = bird.querySelector('img');
-    art.style.transformOrigin = birdHopPivot;
-    await animate(art, [{transform: 'none'}, {transform: 'scale(1.05,.86)'}, {transform: 'none'}], {duration: 170, easing: 'ease-in-out'}).finished;
-    art.getAnimations().forEach(animation => animation.cancel());
-    if (run !== birdMotion) return;
-    bird.classList.add('is-flapping');
-    const above = {x: to.x - size * 0.3, y: to.y - size * 0.36};
-    await animate(bird, [
-      {transform: placeAt(from.x, from.y)},
-      {transform: placeAt((from.x + above.x) / 2, Math.min(from.y, above.y) - size * 0.45), offset: 0.55},
-      {transform: placeAt(above.x, above.y)}
-    ], {duration: 620, easing: 'cubic-bezier(.3,.55,.35,1)'}).finished;
-    if (run !== birdMotion) return;
-    bird.classList.remove('is-flapping');
-    const touchdown = [[0, to.x - size * 0.06, to.y - size * 0.09, 170], [1, to.x, to.y + size * 0.015, 100], [2, to.x, to.y, 120]];
-    for (const [frame, x, y, duration] of touchdown) {
-      if (run !== birdMotion) return;
-      bird.dataset.pose = `land-${frame}`;
-      await animate(bird, [{transform: getComputedStyle(bird).transform}, {transform: placeAt(x, y)}], {duration, easing: 'ease-out'}).finished;
-    }
-    delete bird.dataset.pose;
-  }
-
   function cubicBezier(x1, y1, x2, y2) {
     const along = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
     return x => {
@@ -694,13 +662,160 @@
     document.querySelectorAll('.carrying-bird').forEach(carrier => carrier.remove());
   }
 
+  // The bird pulls the flap up by the seal and lets go just short of upright; the flap swings over and settles flat on
+  // the card. One ease-in-out curve, fastest where the flap is edge-on, so it is only a sliver for a frame or two.
+  const flapSwing = {duration: 850, upright: 0.5, birdLetsGo: 0.46};
+  const flapAngleAt = time => 180 * (time < 0.5 ? 2 * time ** 2 : 1 - (2 - 2 * time) ** 2 / 2);
+  const flapViewingDistance = 4;
+  // The light comes from above the card, so a lifted flap or bird throws its shadow down the card.
+  const flapShadowReach = 0.35;
+  const px = value => parseFloat(value) || 0;
+  const birdRestShadow = 'drop-shadow(0px 2px 2px rgba(110,78,48,0.2))';
+  const birdShadowAt = height => `drop-shadow(0px ${(2 + flapShadowReach * height).toFixed(1)}px ${(2 + 0.15 * height).toFixed(1)}px rgba(110,78,48,${(0.2 - 0.06 * Math.min(1, height / 40)).toFixed(3)}))`;
+
+  // The seal rides on the flap's tip, so it turns about the same hinge, and the bird's feet stay on it while it pulls,
+  // growing a little as they come up towards the eye. Past upright the flap shows its lining, the seal is on the hidden
+  // side, and the flap drops behind the letter and the pocket; the swap happens edge-on, where it cannot be seen.
+  function openFlap(flap, seal, bird) {
+    const flapStyle = getComputedStyle(flap), sealStyle = getComputedStyle(seal), birdStyle = getComputedStyle(bird);
+    const [originX, originY] = flapStyle.transformOrigin.split(' ').map(px);
+    const hingeX = px(flapStyle.left) + originX, hingeY = px(flapStyle.top) + originY;
+    seal.style.transformOrigin = `${(hingeX - px(sealStyle.left)).toFixed(2)}px ${(hingeY - px(sealStyle.top)).toFixed(2)}px`;
+    const viewingDistance = flap.offsetHeight * flapViewingDistance;
+    const flapPerspective = `perspective(${Math.round(viewingDistance)}px)`;
+    const feetX = px(birdStyle.left) + px(birdStyle.width) * feetGrip.x, feetY = px(birdStyle.top) + px(birdStyle.height) * feetGrip.y;
+    bird.style.transformOrigin = `${feetGrip.x * 100}% ${feetGrip.y * 100}%`;
+    const birdOnFlapAt = angle => {
+      const radians = angle * Math.PI / 180;
+      const height = (feetY - hingeY) * Math.sin(radians);
+      const nearer = viewingDistance / (viewingDistance - height);
+      const x = hingeX + (feetX - hingeX) * nearer - feetX;
+      const y = hingeY + (feetY - hingeY) * Math.cos(radians) * nearer - feetY;
+      return {transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${nearer.toFixed(3)})`, filter: birdShadowAt(height)};
+    };
+
+    const steps = 60;
+    const offsets = Array.from({length: steps + 1}, (_, step) => step / steps).filter(offset => Math.abs(offset - flapSwing.upright) > 1e-6);
+    offsets.push(flapSwing.upright, flapSwing.upright + 1e-4);
+    offsets.sort((a, b) => a - b);
+    const shadow = document.createElement('span');
+    shadow.className = 'env-flap-shadow';
+    shadow.setAttribute('aria-hidden', 'true');
+    flap.before(shadow);
+
+    const flapFrames = [], sealFrames = [], frontFrames = [], liningFrames = [], shadowFrames = [];
+    offsets.forEach(offset => {
+      const angle = flapAngleAt(Math.min(offset, 1));
+      const radians = angle * Math.PI / 180;
+      const pastUpright = offset > flapSwing.upright;
+      const turn = `${flapPerspective} rotateX(${angle.toFixed(2)}deg)`;
+      const frontLight = `brightness(${(1 + 0.06 * Math.sin(radians)).toFixed(3)})`;
+      const liningLight = `brightness(${(0.86 + 0.14 * Math.max(0, -Math.cos(radians))).toFixed(3)})`;
+      const shadowLength = Math.max(0.02, Math.cos(radians) + flapShadowReach * Math.sin(radians));
+      const shadowStrength = 0.3 * Math.sin(radians) * Math.min(1, Math.max(0, (105 - angle) / 30));
+      shadowFrames.push({offset, transform: `scaleY(${shadowLength.toFixed(3)})`, opacity: shadowStrength.toFixed(3)});
+      flapFrames.push({offset, transform: turn, zIndex: pastUpright ? 1 : 7});
+      sealFrames.push({offset, transform: `${turn} translate(-50%,-50%)`, opacity: pastUpright ? 0 : 1, filter: frontLight});
+      frontFrames.push({offset, opacity: pastUpright ? 0 : 1, filter: frontLight});
+      liningFrames.push({offset, opacity: pastUpright ? 1 : 0, filter: liningLight});
+    });
+    const swing = {duration: flapSwing.duration, easing: 'linear'};
+    animate(seal, sealFrames, swing);
+    const front = flap.querySelector('.flap-face--front'), lining = flap.querySelector('.flap-face--back');
+    if (front) animate(front, frontFrames, swing);
+    if (lining) animate(lining, liningFrames, swing);
+    animate(shadow, shadowFrames, swing);
+    const pullSteps = 24;
+    const pullFrames = Array.from({length: pullSteps + 1}, (_, step) => ({offset: step / pullSteps, ...birdOnFlapAt(flapAngleAt(step / pullSteps * flapSwing.birdLetsGo))}));
+    return {
+      opening: animate(flap, flapFrames, swing),
+      birdPull: animate(bird, pullFrames, {duration: flapSwing.duration * flapSwing.birdLetsGo, easing: 'linear'}),
+      letGo: pullFrames[pullSteps]
+    };
+  }
+
+  // The painted opening: the bird pulls the flap open and lands on the letter, as a clip whose first and last frames
+  // are this page. It plays only if it can start at once; otherwise the drawn opening runs instead.
+  const envelopeFilm = $('env-film');
+  let filmRolling = false;
+  // iOS lets a clip start later only if it was first played inside the tap itself, so it starts here, unseen.
+  function primeEnvelopeFilm() {
+    if (!envelopeFilm || reducedMotion.matches) return;
+    filmRolling = false;
+    const attempt = envelopeFilm.play();
+    if (attempt && attempt.then) attempt.then(() => {
+      if (filmRolling) return;
+      envelopeFilm.pause();
+      try { envelopeFilm.currentTime = 0; } catch (error) { /* metadata pending */ }
+    }, () => {});
+  }
+  function stopEnvelopeFilm() {
+    if (!envelopeFilm) return;
+    filmRolling = false;
+    envelopeFilm.getAnimations().forEach(animation => animation.cancel());
+    envelopeFilm.pause();
+    envelopeFilm.style.visibility = '';
+  }
+  const nextFilmFrame = () => new Promise(resolve => {
+    if (envelopeFilm.requestVideoFrameCallback) envelopeFilm.requestVideoFrameCallback(() => resolve());
+    else requestAnimationFrame(() => requestAnimationFrame(resolve));
+    setTimeout(resolve, 120);
+  });
+  async function playEnvelopeFilm(stillOpening) {
+    if (!envelopeFilm || envelopeFilm.error || !stillOpening()) return false;
+    filmRolling = true;
+    try { envelopeFilm.currentTime = 0; } catch (error) { return false; }
+    envelopeFilm.style.visibility = 'visible';
+    const started = await Promise.race([envelopeFilm.play().then(() => true, () => false), wait(900).then(() => false)]);
+    if (!stillOpening()) return false;
+    if (!started || envelopeFilm.paused) { stopEnvelopeFilm(); return false; }
+    await nextFilmFrame();
+    animate(envelopeFilm, [{opacity: 0}, {opacity: 1}], {duration: 150, easing: 'ease-out'});
+    animate($('sealed-head'), [{opacity: 1}, {opacity: 0}], {duration: 150, easing: 'ease-out'});
+    await wait(80);
+    perchedBird.style.visibility = 'hidden';
+    const ended = new Promise(resolve => {
+      envelopeFilm.addEventListener('ended', resolve, {once: true});
+      setTimeout(resolve, ((envelopeFilm.duration || 2.5) + 1.5) * 1000);
+    });
+    await ended;
+    return stillOpening();
+  }
+  function layFlapOpen(flap, seal) {
+    const open = `perspective(${Math.round(flap.offsetHeight * flapViewingDistance)}px) rotateX(180deg)`;
+    const at = (element, frame) => element && animate(element, [frame, frame], {duration: 0});
+    at(flap, {transform: open, zIndex: 1});
+    at(seal, {opacity: 0});
+    at(flap.querySelector('.flap-face--front'), {opacity: 0});
+    at(flap.querySelector('.flap-face--back'), {opacity: 1, filter: 'brightness(1)'});
+  }
+
+  // Where the bird must stand to hold the letter's top edge, and how far the letter reaches down inside the envelope,
+  // from layout boxes, so a tilt or a moving envelope cannot skew them.
+  function letterHold(letter, bird) {
+    const windowStyle = getComputedStyle(letter.parentElement), letterStyle = getComputedStyle(letter), birdStyle = getComputedStyle(bird);
+    const birdWidth = px(birdStyle.width), birdHeight = px(birdStyle.height);
+    const letterTop = px(windowStyle.top) + px(letterStyle.top);
+    const letterCentre = px(windowStyle.left) + px(letterStyle.left) + px(letterStyle.width) / 2;
+    return {
+      birdWidth, birdHeight,
+      x: letterCentre - (px(birdStyle.left) + birdWidth * feetGrip.x),
+      y: letterTop + birdHeight * 0.006 - (px(birdStyle.top) + birdHeight * feetGrip.y),
+      letterBottom: letterTop + px(letterStyle.height)
+    };
+  }
+
+  let openingRun = 0;
   async function openEnvelope() {
     if (state !== 'sealed') return;
     const birdPose = getComputedStyle(perchedBird).transform;
     const birdArtPose = getComputedStyle(perchedBirdArt).transform;
-    const birdIsOnTheBow = currentTranslation(perchedBird).x < -perchedBird.offsetWidth * 0.3;
+    const birdStandsAside = (({x, y}) => Math.abs(x) > 0.5 || Math.abs(y) > 0.5)(currentTranslation(perchedBird));
+    primeEnvelopeFilm();
     hideGuide();
     state = 'opening';
+    const run = ++openingRun;
+    const stillOpening = () => state === 'opening' && run === openingRun;
     deliveryControl.hidden = true;
     $('skip-opening').hidden = false;
     envelope.disabled = true;
@@ -716,97 +831,97 @@
 
     const seal = $('env-seal');
     const flap = $('env-flap');
-    const glow = $('env-glow');
     const letter = $('env-letter');
     let flyer = null;
     $('tap-hint').classList.add('is-hidden');
 
     try {
-      // The bird steps off the seal onto the bow (or is already there, mid-peck) so the seal can give way.
-      const birdOnTheBow = getComputedStyle(perchedBird).getPropertyValue('--aside').trim();
+      // If the tap caught the bird beside the seal, it hops back onto it; then it crouches and takes hold.
       perchedBirdArt.style.transformOrigin = birdHopPivot;
-      animate(perchedBirdArt, [{transform: birdArtPose}, {transform: 'none'}], {duration: 220, easing: 'ease-out'});
-      animate(perchedBird, birdIsOnTheBow
-        ? [{transform: birdPose}, {transform: birdOnTheBow}]
-        : [{transform: birdPose}, {transform: 'translate(-30%,-22%)', offset: .45}, {transform: birdOnTheBow}],
-      {duration: 520, easing: 'ease-in-out'});
-      hopWings(perchedBird, 360);
-      await wait(380);
-      if (state !== 'opening') return;
+      animate(perchedBirdArt, [{transform: birdArtPose}, {transform: 'none'}], {duration: 200, easing: 'ease-out'});
+      if (birdStandsAside) {
+        animate(perchedBird, [{transform: birdPose}, {transform: 'translate(-30%,-22%)', offset: .5}, {transform: 'none'}], {duration: 420, easing: 'ease-in-out'});
+        hopWings(perchedBird, 300);
+        await wait(440);
+        if (!stillOpening()) return;
+      }
+      const hold = letterHold(letter, perchedBird);
+      const {birdWidth} = hold;
+      const filmPlayed = await playEnvelopeFilm(stillOpening);
+      if (!stillOpening()) return;
+      if (filmPlayed) {
+        // The painted clip ends on exactly this page: flap open, the bird on the letter's top edge. Swap under it.
+        layFlapOpen(flap, seal);
+        perchedBird.getAnimations().forEach(animation => animation.cancel());
+        animate(perchedBird, [{transform: placeAt(hold.x, hold.y)}, {transform: placeAt(hold.x, hold.y)}], {duration: 0});
+        perchedBird.style.visibility = '';
+        await animate(envelopeFilm, [{opacity: 1}, {opacity: 0}], {duration: 180, easing: 'ease-in'}).finished;
+        stopEnvelopeFilm();
+      } else {
+        if (!stillOpening()) return;
+        await animate(perchedBirdArt, [{transform: 'none'}, {transform: 'scale(1.05,.88)'}, {transform: 'none'}], {duration: 160, easing: 'ease-in-out'}).finished;
+        perchedBirdArt.getAnimations().forEach(animation => animation.cancel());
+        delete perchedBird.dataset.pose;
+        if (!stillOpening()) return;
 
-      // the seal gives way quietly
-      animate(seal, [
-        {transform: 'translate(-50%,-50%) scale(1)', opacity: 1},
-        {transform: 'translate(-50%,-50%) scale(.94)', opacity: 0}
-      ], {duration: 700, easing: 'ease-in-out'});
-      animate($('sealed-head'), [{opacity: 1}, {opacity: 0}], {duration: 900, delay: 600, easing: 'ease'});
+        // Wings beating hard, it pulls the flap up by the seal, lets go short of upright, and the flap flops open.
+        animate($('sealed-head'), [{opacity: 1}, {opacity: 0}], {duration: 800, easing: 'ease'});
+        perchedBird.getAnimations().forEach(animation => animation.cancel());
+        perchedBird.classList.add('is-flapping', 'is-straining', 'is-carrying');
+        const {birdPull, letGo} = openFlap(flap, seal, perchedBird);
+        await birdPull.finished;
+        if (!stillOpening()) return;
 
-      // the flap turns over slowly, with the weight of real paper
-      const flapOpening = animate(flap, [
-        {transform: 'rotateX(0deg)', opacity: 1},
-        {transform: 'rotateX(-95deg)', opacity: 1, offset: 0.55},
-        {transform: 'rotateX(-172deg)', opacity: 1, offset: 0.9},
-        {transform: 'rotateX(-180deg)', opacity: 0}
-      ], {duration: 1900, delay: 350, easing: 'cubic-bezier(.3,.3,.15,1)'});
-      // Show the flap's lining only once the flap has turned past upright, instead of relying on backface-visibility,
-      // which some Safari builds ignore inside the filtered (flattened) envelope.
-      const flapLining = flap.querySelector('.flap-face--back');
-      if (flapLining) animate(flapLining, [{opacity: 0}, {opacity: 0, offset: 0.52}, {opacity: 1, offset: 0.56}, {opacity: 1}],
-        {duration: 1900, delay: 350, easing: 'cubic-bezier(.3,.3,.15,1)'});
-      await wait(1700);
-      if (state !== 'opening') return;
-
-      // As the flap settles, the bird takes off from the bow and lands on the top edge of the letter.
-      const envRect = envelope.getBoundingClientRect();
-      const letterRect = letter.getBoundingClientRect();
-      const birdWidth = perchedBird.offsetWidth, birdHeight = perchedBird.offsetHeight;
-      const gripX = letterRect.left + letterRect.width / 2 - (envRect.left + perchedBird.offsetLeft + birdWidth * feetGrip.x);
-      const gripY = letterRect.top + birdHeight * 0.006 - (envRect.top + perchedBird.offsetTop + birdHeight * feetGrip.y);
-      const bow = currentTranslation(perchedBird);
-      perchedBirdArt.getAnimations().forEach(animation => animation.cancel());
-      delete perchedBird.dataset.pose;
-      const birdReachesLetter = flyAndLand(perchedBird, bow, {x: gripX, y: gripY}, birdHeight);
-
-      await flapOpening.finished;
-      if (state !== 'opening') return;
-      flap.style.visibility = 'hidden';
-
-      // a faint warm light from inside, nothing more
-      animate(glow, [
-        {opacity: 0, transform: 'translate(-50%,-52%) scale(.6)'},
-        {opacity: 0.32, transform: 'translate(-50%,-56%) scale(1)', offset: 0.4},
-        {opacity: 0, transform: 'translate(-50%,-60%) scale(1.25)'}
-      ], {duration: 2600, easing: 'ease-in-out'});
-      flyFlock();
-      if (!(await birdReachesLetter) || state !== 'opening') return;
-      // it leans down over the edge to take hold
+        // It drops straight onto the top edge of the letter, just below where it let go.
+        perchedBird.classList.remove('is-straining', 'is-carrying');
+        const birdLands = animate(perchedBird, [
+          letGo,
+          {transform: `${placeAt(hold.x, hold.y)} scale(1)`, filter: birdRestShadow}
+        ], {duration: 380, easing: 'cubic-bezier(.3,0,.3,1)'});
+        await wait(120);
+        perchedBird.classList.remove('is-flapping');
+        perchedBird.dataset.pose = 'land-1';
+        await wait(160);
+        perchedBird.dataset.pose = 'land-2';
+        await birdLands.finished;
+        delete perchedBird.dataset.pose;
+      }
+      if (!stillOpening()) return;
       perchedBirdArt.style.transformOrigin = birdHopPivot;
-      await animate(perchedBirdArt, [{transform: 'none'}, {transform: 'rotate(14deg)', offset: 0.45}, {transform: 'rotate(10deg)', offset: 0.7}, {transform: 'none'}], {duration: 320, easing: 'ease-in-out'}).finished;
+      await animate(perchedBirdArt, [{transform: 'none'}, {transform: 'rotate(14deg)', offset: 0.5}, {transform: 'none'}], {duration: 220, easing: 'ease-in-out'}).finished;
       perchedBirdArt.getAnimations().forEach(animation => animation.cancel());
-      if (state !== 'opening') return;
+      if (!stillOpening()) return;
 
-      // It grips the edge, tests the weight with a burst of wingbeats (the letter shifts), settles, then lifts it out,
-      // wings working harder and the climb slow to start under the weight.
-      const rise = envRect.height * 0.62;
-      const tug = birdHeight * 0.07;
+      // It draws the whole letter up out of the pocket, slow to start under the weight, swaying a little, while the
+      // envelope slips down the other way.
+      const pocketTop = -0.06 * envelope.offsetHeight;
+      const rise = hold.letterBottom - pocketTop;
+      const envelopeSlips = rise * 0.25;
+      const liftProgress = cubicBezier(.42, 0, .45, 1);
+      const liftSteps = 30;
+      const liftAt = step => {
+        const progress = liftProgress(step / liftSteps);
+        return {offset: step / liftSteps, progress, sway: birdWidth * 0.035 * Math.sin(progress * Math.PI * 2)};
+      };
+      const lift = {duration: 1500, easing: 'linear'};
       perchedBird.classList.add('is-flapping', 'is-straining', 'is-carrying');
-      animate(perchedBird, [{transform: placeAt(gripX, gripY)}, {transform: placeAt(gripX, gripY - tug)}, {transform: placeAt(gripX, gripY)}], {duration: 360, easing: 'ease-in-out'});
-      await animate(letter, [{transform: 'translateY(0)'}, {transform: `translateY(${-tug}px)`}, {transform: 'translateY(0)'}], {duration: 360, easing: 'ease-in-out'}).finished;
-      if (state !== 'opening') return;
-      perchedBird.classList.remove('is-flapping', 'is-straining', 'is-carrying');
-      await wait(120);
-      if (state !== 'opening') return;
-      perchedBird.classList.add('is-flapping', 'is-straining', 'is-carrying');
-      const letterLift = {duration: 1400, easing: 'cubic-bezier(.5,0,.2,1)'};
-      animate(perchedBird, [
-        {transform: placeAt(gripX, gripY)},
-        {transform: placeAt(gripX + birdWidth * 0.02, gripY - rise * 0.5), offset: 0.55},
-        {transform: placeAt(gripX, gripY - rise)}
-      ], letterLift);
-      await animate(letter, [{transform: 'translateY(0)'}, {transform: `translateY(${-rise}px)`}], letterLift).finished;
+      animate(perchedBird, Array.from({length: liftSteps + 1}, (_, step) => {
+        const {offset, progress, sway} = liftAt(step);
+        return {offset, transform: placeAt(hold.x + sway, hold.y - rise * progress)};
+      }), lift);
+      animate(envelope, Array.from({length: liftSteps + 1}, (_, step) => {
+        const {offset, progress} = liftAt(step);
+        return {offset, transform: `translateY(${(envelopeSlips * progress).toFixed(1)}px)`};
+      }), lift);
+      animate(letter, Array.from({length: liftSteps + 1}, (_, step) => {
+        const {offset, progress, sway} = liftAt(step);
+        return {offset, transform: `translate(${sway.toFixed(1)}px, ${(-rise * progress).toFixed(1)}px)`};
+      }), lift);
+      // The card starts towards the eye while the last of the lift is still easing out, so it never stops dead.
+      await wait(lift.duration * 0.88);
       perchedBird.classList.remove('is-straining');
 
-      if (state !== 'opening') return;
+      if (!stillOpening()) return;
       const from = letter.getBoundingClientRect();
       stage.style.transform = 'translate(-50%,-50%)';
       const to = stage.getBoundingClientRect();
@@ -816,21 +931,11 @@
       flyer.className = 'flying-card';
       Object.assign(flyer.style, {left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`});
 
-      const cardWidth = from.width, cardHeight = from.height;
-      const xLeft = envRect.left - from.left, xRight = envRect.right - from.left, xCentre = xLeft + envRect.width / 2;
-      const pocketApex = parseFloat(getComputedStyle(envelope).getPropertyValue('--pocket-apex')) || 0.48;
-      const yTop = envRect.top - from.top, yApex = yTop + envRect.height * pocketApex;
-      const pocketEdgeAt = x => {
-        const t = (x - xCentre) / ((x > xCentre ? xRight : xLeft) - xCentre);
-        return yApex + t * (yTop - yApex);
-      };
-      const point = (x, y) => `${(x / cardWidth * 100).toFixed(2)}% ${(y / cardHeight * 100).toFixed(2)}%`;
-      const clipStart = `polygon(${point(0, 0)}, ${point(cardWidth, 0)}, ${point(cardWidth, pocketEdgeAt(cardWidth))}, ${point(xCentre, yApex)}, ${point(0, pocketEdgeAt(0))})`;
-      const clipEnd = 'polygon(0% 0%, 100% 0%, 100% 100%, 50% 100%, 0% 100%)';
-
       body.append(flyer);
       letter.style.visibility = 'hidden';
-      animate(envelope, [{transform: 'translateY(0)', opacity: 1}, {transform: 'translateY(60px)', opacity: 0}], {duration: 1000, easing: 'ease-in'});
+      const envelopeNow = currentTranslation(envelope).y;
+      envelope.getAnimations().forEach(animation => animation.cancel());
+      animate(envelope, [{transform: `translateY(${envelopeNow.toFixed(1)}px)`, opacity: 1}, {transform: `translateY(${(envelopeNow + 60).toFixed(1)}px)`, opacity: 0}], {duration: 1000, easing: 'ease-in'});
       animate(sealed, [{opacity: 1}, {opacity: 1, offset: 0.5}, {opacity: 0}], {duration: 1400, delay: 100, easing: 'ease'});
       // blank paper waits under the flight, so nothing of the live page shows behind the printed card
       const veil = document.createElement('div');
@@ -875,8 +980,8 @@
       animate(carrier, carrierPath, {duration: 1600, easing: 'linear'});
 
       await animate(flyer, [
-        {transform: 'translate(0,0) scale(1)', clipPath: clipStart},
-        {transform: `translate(${landX.toFixed(1)}px, ${landY.toFixed(1)}px) scale(${fit.toFixed(4)})`, clipPath: clipEnd}
+        {transform: 'translate(0,0) scale(1)'},
+        {transform: `translate(${landX.toFixed(1)}px, ${landY.toFixed(1)}px) scale(${fit.toFixed(4)})`}
       ], {duration: 1600, easing: cardFlightEasing}).finished;
       // Hand the emerging card straight to the moving film.
       // The live invitation is revealed only after the film has finished.
@@ -885,7 +990,7 @@
       /* an interrupted animation still ends on the opened card */
     }
 
-    if (state !== 'opening') return;
+    if (!stillOpening()) return;
     if (storySeen) {
       finishOpening(flyer);
       showDeck(1);
@@ -897,6 +1002,7 @@
   }
 
   function finishOpening(flyer) {
+    stopEnvelopeFilm();
     $('skip-opening').hidden = true;
     body.classList.remove('is-sealed');
     sealed.hidden = true;
@@ -1002,6 +1108,10 @@
     removeCarryingBirds();
     perchedBird.style.visibility = '';
     perchedBirdArt.style.transformOrigin = '';
+    seal.style.transformOrigin = '';
+    perchedBird.style.transformOrigin = '';
+    stopEnvelopeFilm();
+    envelope.querySelectorAll('.env-flap-shadow').forEach(shadow => shadow.remove());
     perchedBird.classList.remove('is-flapping', 'is-straining', 'is-carrying');
     delete perchedBird.dataset.pose;
     birdMotion += 1;

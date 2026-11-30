@@ -43,7 +43,21 @@ body{background:var(--paper);background-image:none}
 .gold-rule i{flex:none;width:calc(4.2 * var(--w));aspect-ratio:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f2d27e'/%3E%3Cstop offset='.5' stop-color='%23c8952f'/%3E%3Cstop offset='1' stop-color='%2394661c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url%28%23g%29' stroke='%238a5c19' stroke-width='.45' stroke-linejoin='round'%3E%3Cpath d='M10 .6 14.3 4.9 10 9.2 5.7 4.9Z'/%3E%3Cpath d='M10 10.8 14.3 15.1 10 19.4 5.7 15.1Z'/%3E%3Cpath d='M.6 10 4.9 5.7 9.2 10 4.9 14.3Z'/%3E%3Cpath d='M10.8 10 15.1 5.7 19.4 10 15.1 14.3Z'/%3E%3C/g%3E%3Cg fill='%23fff3cf' opacity='.55'%3E%3Ccircle cx='10' cy='4.9' r='1'/%3E%3Ccircle cx='10' cy='15.1' r='1'/%3E%3Ccircle cx='4.9' cy='10' r='1'/%3E%3Ccircle cx='15.1' cy='10' r='1'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
 
 .cover-card .env-wrap{position:absolute;left:16.21%;top:46.73%;width:70.7%;z-index:3;perspective:1100px}
-.cover-card .envelope{width:100%;aspect-ratio:362/252;--pocket-apex:.71;filter:drop-shadow(0 2px 2px rgba(110,78,48,.22)) drop-shadow(0 9px 12px rgba(110,78,48,.16))}
+.cover-card .envelope{width:100%;aspect-ratio:362/252;--pocket-apex:.71;--paper-shadow:drop-shadow(0 2px 2px rgba(110,78,48,.22)) drop-shadow(0 9px 12px rgba(110,78,48,.16));perspective:none}
+/* The shadow sits on the still paper layers, not on the whole envelope: a filter on the group would be redrawn on every
+   frame of the flap, the bird and the letter while the envelope opens. */
+.cover-card :is(.env-back,.env-front){filter:var(--paper-shadow)}
+.cover-card .env-bird{filter:drop-shadow(0 2px 2px rgba(110,78,48,.2))}
+/* The flap is drawn flat and turned with its own perspective (see openEnvelope): a 3D flap inside the envelope's
+   stacking context hid its lining in Chrome and showed it at rest in WebKit. Its fold sags 17.3% of its height in the
+   middle, so it turns about that line; turning about the top corners left a gap between the open flap and the envelope. */
+.cover-card .env-flap{transform-origin:50% 17.3%;transform-style:flat;will-change:transform;filter:drop-shadow(0 1px 1.5px rgba(110,78,48,.2))}
+.cover-card .flap-face{backface-visibility:visible;-webkit-backface-visibility:visible}
+.cover-card .flap-face--back{transform:scaleY(-1)}
+/* The painted opening (bluebird-art/tools/make_envelope_film.py) is drawn over the card's middle 80%, full height plus
+   1.5% either side, so its frames line up with the page; feathered edges hide the seam with the still page. */
+.cover-card .env-film{position:absolute;left:10%;width:80%;top:-1.5045%;height:103.009%;z-index:3;object-fit:fill;pointer-events:none;opacity:0;visibility:hidden;-webkit-mask:linear-gradient(180deg,transparent 6.3%,#000 11.2%,#000 93.7%,transparent 98%),linear-gradient(90deg,transparent,#000 2.5%,#000 97.5%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(180deg,transparent 6.3%,#000 11.2%,#000 93.7%,transparent 98%),linear-gradient(90deg,transparent,#000 2.5%,#000 97.5%,transparent);mask-composite:intersect}
+.cover-card .env-flap-shadow{position:absolute;left:0;top:0;width:100%;height:71.03%;z-index:5;pointer-events:none;opacity:0;transform-origin:50% 17.3%;background:#4a2e14;-webkit-mask:url("assets/art/bluebird/env-flap.webp?v=bluebird-6") 0 0/100% 100% no-repeat;mask:url("assets/art/bluebird/env-flap.webp?v=bluebird-6") 0 0/100% 100% no-repeat;filter:blur(3px);will-change:transform,opacity}
 .cover-card .env-back{inset:0;border-radius:0;box-shadow:none;background:url("assets/art/bluebird/env-back.webp?v=flowers-2") 0 0/100% 100% no-repeat}
 .cover-card .env-window{left:7%;right:7%;top:-250%;bottom:4%}
 .cover-card .env-letter{top:76.9%;border:0;box-shadow:0 -4px 14px rgba(90,60,40,.16)}
