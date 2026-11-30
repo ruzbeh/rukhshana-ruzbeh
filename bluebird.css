@@ -44,7 +44,7 @@ body{background:var(--paper);background-image:none}
 
 .cover-card .env-wrap{position:absolute;left:16.21%;top:46.73%;width:70.7%;z-index:3;perspective:1100px}
 .cover-card .envelope{width:100%;aspect-ratio:362/252;--pocket-apex:.71;filter:drop-shadow(0 2px 2px rgba(110,78,48,.22)) drop-shadow(0 9px 12px rgba(110,78,48,.16))}
-.cover-card .env-back{inset:0;border-radius:0;box-shadow:none;background:url("assets/art/bluebird/env-back.webp?v=bluebird-6") 0 0/100% 100% no-repeat}
+.cover-card .env-back{inset:0;border-radius:0;box-shadow:none;background:url("assets/art/bluebird/env-back.webp?v=flowers-2") 0 0/100% 100% no-repeat}
 .cover-card .env-window{left:7%;right:7%;top:-250%;bottom:4%}
 .cover-card .env-letter{top:76.9%;border:0;box-shadow:0 -4px 14px rgba(90,60,40,.16)}
 .cover-card .env-front{inset:-5.16% -4.14% -17.86% -3.59%;clip-path:none;border-radius:0;background:url("assets/art/bluebird/env-front.webp?v=bluebird-6") 0 0/100% 100% no-repeat}
@@ -52,7 +52,7 @@ body{background:var(--paper);background-image:none}
 .cover-card .env-flap{height:71.03%}
 .cover-card .flap-face{clip-path:none;border-radius:0}
 .cover-card .flap-face--front{background:url("assets/art/bluebird/env-flap.webp?v=bluebird-6") 0 0/100% 100% no-repeat}
-.cover-card .flap-face--back{background:url("assets/art/bluebird/env-flap-back.webp?v=bluebird-6") 0 0/100% 100% no-repeat}
+.cover-card .flap-face--back{background:url("assets/art/bluebird/env-flap-back.webp?v=flowers-2") 0 0/100% 100% no-repeat}
 .cover-card .env-seal{left:51.24%;top:57.34%;width:26.24%;aspect-ratio:1}
 .cover-card .env-seal img{filter:drop-shadow(0 1px 1px rgba(90,60,20,.4)) drop-shadow(0 3px 5px rgba(90,60,20,.22))}
 .env-bird{position:absolute;left:33.7%;top:12.3%;z-index:9;width:33.43%;aspect-ratio:121/98;pointer-events:none;will-change:transform,opacity}
@@ -150,7 +150,7 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 /* Page 2: date, venue, and the baug itself (the building is part of the painting). */
 .print-details .print-emblem{left:40.4%;top:4.1%;width:23.4%}
 .print-details .print-parsi-date,.print-details .print-actions{display:none}
-.print-when{position:absolute;left:12%;top:16.2%;width:76%;height:14.2%;display:block;color:var(--ink);text-decoration:none;-webkit-tap-highlight-color:transparent}
+.print-when{position:absolute;left:12%;top:17.22%;width:76%;height:14.2%;display:block;color:var(--ink);text-decoration:none;-webkit-tap-highlight-color:transparent}
 .print-when-day,.print-when-time{position:absolute;top:0;display:flex;flex-direction:column;align-items:center;text-align:center}
 .print-when-day{left:5.5%;width:50%}
 .print-when-time{left:64.1%;width:34%}
@@ -161,11 +161,11 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 .print-when .print-day{margin-top:calc(.9 * var(--w));transform:translateX(calc(-1.7 * var(--w)))}
 .print-when .print-time{margin-top:calc(1.25 * var(--w));font-size:calc(5 * var(--w));letter-spacing:.04em}
 .print-when-rule{position:absolute;left:60%;top:29.5%;width:1px;height:62.5%;background:linear-gradient(transparent,var(--gold) 15%,var(--gold) 85%,transparent)}
-.print-where{position:absolute;left:8%;top:62%;width:85.2%;display:flex;flex-direction:column;align-items:center;color:var(--ink);text-decoration:none;-webkit-tap-highlight-color:transparent}
+.print-where{position:absolute;left:8%;top:68.01%;width:85.2%;display:flex;flex-direction:column;align-items:center;color:var(--ink);text-decoration:none;-webkit-tap-highlight-color:transparent}
 .print-where .print-venue{position:static;width:auto;font:600 calc(6.25 * var(--w))/1.1 var(--serif);letter-spacing:.075em;text-transform:uppercase}
 .print-where .print-address{position:static;width:auto;margin-top:calc(1.35 * var(--w));font:600 calc(4.05 * var(--w))/1.1 var(--serif);letter-spacing:.035em;text-transform:uppercase}
-.print-details-rule{position:absolute;left:34.2%;top:73.6%;width:35.2%}
-.print-details .print-cocktails{left:5%;top:77.2%;width:96%;font:italic 500 calc(4.55 * var(--w))/1.2 var(--serif);letter-spacing:.005em;white-space:nowrap}
+.print-details-rule{position:absolute;left:34.2%;top:80.7%;width:35.2%}
+.print-details .print-cocktails{left:5%;top:85.4%;width:96%;font:italic 500 calc(4.55 * var(--w))/1.2 var(--serif);letter-spacing:.005em;white-space:nowrap}
 @media(hover:hover){.print-when:hover .print-icon,.print-where:hover .print-venue{opacity:.8}}
 
 /* Page 3: blessings and compliments side by side, above the ses. */
@@ -182,9 +182,12 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 .print-families--groom .print-people{white-space:normal;font-size:calc(3.4 * var(--w));line-height:1.2!important;gap:calc(1.3 * var(--w))!important;text-wrap:balance}
 .print-families--groom .print-people img.family-cameo{width:calc(6 * var(--w));height:calc(7 * var(--w))}
 .print-families--groom .print-people .person--cameo{gap:calc(1.2 * var(--w));margin:0}
+/* Ruzbeh's Compliments list is the longest: tighter so it clears the right border and the rosebud on the tray. */
+.print-families--groom .print-people--compliments{left:51.5%!important;width:41%;font-size:calc(3.2 * var(--w));gap:calc(.55 * var(--w))!important;line-height:1.14!important}
+.print-families--groom .print-people--compliments img.family-cameo{width:calc(5.4 * var(--w));height:calc(6.3 * var(--w))}
 
 /* ---------- RSVP keeps its flow, on the cover's paper ---------- */
-#rsvp{background:var(--card-paper) url("assets/art/bluebird/rsvp.webp?v=bluebird-6") center/100% 100% no-repeat}
+#rsvp{background:var(--card-paper) url("assets/art/bluebird/rsvp.webp?v=flowers-2") center/100% 100% no-repeat}
 #rsvp .p-scene,#rsvp .frame--petals{display:none}
 #rsvp .rs-masthead{background-image:none}
 .curl{background-color:#f6ede3}

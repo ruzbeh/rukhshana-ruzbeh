@@ -22,7 +22,7 @@
 .print-families .print-emblem{left:37.116%;top:4.65%;width:24.8%}
 
 /* Shahenshahi Parsi date under the date row, in the card's italic serif (owner asked for it as on the earlier card). */
-.print-details .print-parsi-date{display:block;left:6%;top:31.4%;width:88%;margin:0;font:italic 500 calc(3.75 * var(--w))/1.2 var(--serif);letter-spacing:.01em;color:var(--ink);text-align:center;white-space:nowrap}
+.print-details .print-parsi-date{display:block;left:6%;top:32.5%;width:88%;margin:0;font:italic 500 calc(3.75 * var(--w))/1.2 var(--serif);letter-spacing:.01em;color:var(--ink);text-align:center;white-space:nowrap}
 
 /* Page navigation under the card on every page: Previous on the left (page 1: back to the envelope), the page count in
    the middle, Next on the right (dimmed on the RSVP, the last page). Swipe up / down does the same. */
