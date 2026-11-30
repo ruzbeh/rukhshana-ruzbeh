@@ -555,7 +555,7 @@
   chooseStoryLayout();
   window.addEventListener('resize', () => { if (state !== 'film') chooseStoryLayout(); });
 
-  window.addEventListener('load', () => { storyVideo.preload = 'auto'; }, {once: true});
+  window.addEventListener('load', () => { score.preload = 'auto'; storyVideo.preload = 'auto'; }, {once: true});
   function warmUpVideo() {
     storyVideo.muted = true;
     const attempt = storyVideo.play();
