@@ -196,7 +196,9 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 .print-families--groom .print-people{white-space:normal;font-size:calc(3.4 * var(--w));line-height:1.2!important;gap:calc(1.3 * var(--w))!important;text-wrap:balance}
 .print-families--groom .print-people img.family-cameo{width:calc(6 * var(--w));height:calc(7 * var(--w))}
 .print-families--groom .print-people .person--cameo{gap:calc(1.2 * var(--w));margin:0}
-/* Ruzbeh's Compliments list is the longest: tighter so it clears the right border and the rosebud on the tray. */
+/* Ruzbeh's lists are the longest: tighter so Compliments clears the right border and the rosebud on the tray, and the
+   last Blessings line stays above the bird's raised wings at the flower-throw hover (51.6% of the card). */
+.print-families--groom .print-people--blessings{font-size:calc(3.2 * var(--w));gap:calc(.55 * var(--w))!important;line-height:1.14!important}
 .print-families--groom .print-people--compliments{left:51.5%!important;width:41%;font-size:calc(3.2 * var(--w));gap:calc(.55 * var(--w))!important;line-height:1.14!important}
 .print-families--groom .print-people--compliments img.family-cameo{width:calc(5.4 * var(--w));height:calc(6.3 * var(--w))}
 

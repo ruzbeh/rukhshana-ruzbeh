@@ -114,6 +114,7 @@
     sealedNames.replaceChildren(sealedGroom, sealedAnd, sealedBride);
     sealedNames.setAttribute('aria-label', 'Ruzbeh and Rukhshana');
     if (!guest) $('env-name').textContent = 'Ruzbeh & Rukhshana';
+    $('env-letter').src = 'assets/art/bluebird/card-1-groom.webp?v=groom-1';
     document.querySelector('.rs-masthead span').textContent = 'Ruzbeh & Rukhshana';
     document.querySelector('.rsvp-signoff').textContent = 'With love, Ruzbeh & Rukhshana';
     document.title = document.title.replace('Rukhshana & Ruzbeh', 'Ruzbeh & Rukhshana');
@@ -131,7 +132,7 @@
     invitation.querySelector('.print-parent-names').textContent = 'Naazlina and Zarir Patwa';
     const familyPortraits = {
       'Zenia Irani': 'zenia-caricature-v2.png',
-      'Hanoz & Monaz Khambatta': 'hanoz-caricature-v3.png'
+      'Hanoz Daruwala & Monaz Khambatta': 'hanoz-caricature-v3.png'
     };
     const replacePeople = (selector, names) => {
       document.querySelector(selector).replaceChildren(...names.map(name => {
@@ -149,12 +150,12 @@
         return person;
       }));
     };
-    // Remaining blessings names will be supplied later.
     replacePeople('.print-people--blessings', [
-      'Rustom & Soultoon Irani', 'Perin & Minoo Pithawala', 'Katy & Polly'
+      'Rustom & Soultoon Irani', 'Perin & Minoo Pithawala',
+      'Dosabai & Dhunjisha Pagdhiwala', 'Katy & Polly Daruwala'
     ]);
     replacePeople('.print-people--compliments', [
-      'Aban & Soli Irani', 'Zenia Irani', 'Hanoz & Monaz Khambatta',
+      'Aban & Soli Irani', 'Zenia Irani', 'Hanoz Daruwala & Monaz Khambatta',
       'Farida & Pervez', 'Pericher & Viraf', 'Mahiyar, Rohinton & Maharukh'
     ]);
     const groomFamilies = document.querySelector('.print-families');
