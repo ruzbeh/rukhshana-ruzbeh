@@ -7,11 +7,6 @@
 
 /* Printed pages: the frames now carry the owner's Farohar, gold rules, icons and fixed lettering.
    The live copies stay for screen readers and as tap targets, but are not painted. */
-.print-details :is(.print-when,.print-where,.print-cocktails),.print-details :is(.print-when,.print-where) *{color:transparent!important}
-.print-details :is(.print-icon,.print-when-rule,.print-details-rule){visibility:hidden}
-.print-families .print-heading img,.print-families .print-flourish{opacity:0}
-.print-families:not(.print-families--groom) .print-people{color:transparent}
-.print-families:not(.print-families--groom) .print-people img{opacity:0}
 
 /* Farohar: a crisp painted rendering of the family's own emblem, centred where the design has its emblem.
    One size everywhere: 24.8% of the card's width on the envelope, every printed page and the RSVP page. */
@@ -22,7 +17,6 @@
 .print-families .print-emblem{left:37.116%;top:4.65%;width:24.8%}
 
 /* Shahenshahi Parsi date under the date row, in the card's italic serif (owner asked for it as on the earlier card). */
-.print-details .print-parsi-date{display:block;left:6%;top:32.5%;width:88%;margin:0;font:italic 500 calc(3.75 * var(--w))/1.2 var(--serif);letter-spacing:.01em;color:var(--ink);text-align:center;white-space:nowrap}
 
 /* Page navigation under the card on every page: Previous on the left (page 1: back to the envelope), the page count in
    the middle, Next on the right (dimmed on the RSVP, the last page). Swipe up / down does the same. */

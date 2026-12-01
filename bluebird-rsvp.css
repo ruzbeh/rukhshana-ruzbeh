@@ -29,7 +29,7 @@
 #rsvp .rs-rule{width:52%;align-self:center;flex-shrink:0;margin:calc(2.2 * var(--u)) 0 calc(1.4 * var(--u))}
 
 #rsvp .rs-subtitle,#rsvp .party-reaction{
-  display:block;flex-shrink:0;width:100%;height:auto;min-height:0;margin:0 0 calc(2.6 * var(--u));text-wrap:balance;padding:0;border:0;border-radius:0;
+  display:block;flex-shrink:0;width:100%;height:auto;min-height:0;margin:calc(2.4 * var(--u)) 0 calc(2.6 * var(--u));text-wrap:balance;padding:0;border:0;border-radius:0;
   background:none;box-shadow:none;
   font:italic 500 max(14px,calc(4.1 * var(--u)))/1.25 var(--serif);color:var(--muted);text-align:center;
 }
@@ -191,3 +191,6 @@
   #rsvp .seat-pip,#rsvp .party-reaction{animation:none}
   #rsvp :is(.p-choice,.meal-choice>span,.rs-navigation .chip,.rs-navigation .rs-back,.seat-stepper button){transition:none}
 }
+/* The still bluebird on the right-hand spray (bird-motion.css) sits where the meal tiles and the review list run, so it
+   steps out of sight on those screens and is back on the reply and guests screens. */
+#rsvp:has(:is(.rs-step[data-step="2"],.rs-step[data-step="3"]):not([hidden]))>.page-bird--4,#rsvp:has(#rsvp-done:not([hidden]))>.page-bird--4{opacity:0!important}

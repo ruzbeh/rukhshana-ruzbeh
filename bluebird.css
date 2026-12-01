@@ -66,7 +66,7 @@ body{background:var(--paper);background-image:none}
 .cover-card .env-flap{height:71.03%}
 .cover-card .flap-face{clip-path:none;border-radius:0}
 .cover-card .flap-face--front{background:url("assets/art/bluebird/env-flap.webp?v=bluebird-6") 0 0/100% 100% no-repeat}
-.cover-card .flap-face--back{background:url("assets/art/bluebird/env-flap-back.webp?v=flowers-2") 0 0/100% 100% no-repeat}
+.cover-card .flap-face--back{background:url("assets/art/bluebird/env-flap-back.webp?v=triangle-1") 0 0/100% 100% no-repeat}
 .cover-card .env-seal{left:51.24%;top:57.34%;width:26.24%;aspect-ratio:1}
 .cover-card .env-seal img{filter:drop-shadow(0 1px 1px rgba(90,60,20,.4)) drop-shadow(0 3px 5px rgba(90,60,20,.22))}
 .env-bird{position:absolute;left:33.7%;top:12.3%;z-index:9;width:33.43%;aspect-ratio:121/98;pointer-events:none;will-change:transform,opacity}
@@ -163,43 +163,52 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 
 /* Page 2: date, venue, and the baug itself (the building is part of the painting). */
 .print-details .print-emblem{left:40.4%;top:4.1%;width:23.4%}
-.print-details .print-parsi-date,.print-details .print-actions{display:none}
-.print-when{position:absolute;left:12%;top:17.22%;width:76%;height:14.2%;display:block;color:var(--ink);text-decoration:none;-webkit-tap-highlight-color:transparent}
+.print-details .print-actions{display:none}
+/* Page 2 (owner, 1 Dec: date, time and place "more spaced out so people can see it clearly", italics smaller): the
+   frame is the painted page with its lettering cleared and the building shrunk (tools/relayout_venue.py, building at
+   37.2-61% of the card's height); everything below is live text in the card's ink. */
+.print-when{position:absolute;left:6%;top:16.4%;width:88%;height:15.6%;display:block;color:var(--ink);text-decoration:none;-webkit-tap-highlight-color:transparent}
 .print-when-day,.print-when-time{position:absolute;top:0;display:flex;flex-direction:column;align-items:center;text-align:center}
-.print-when-day{left:5.5%;width:50%}
-.print-when-time{left:64.1%;width:34%}
-.print-icon{width:calc(7.3 * var(--w));height:calc(7.3 * var(--w));fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.print-when-day .print-icon{margin-top:calc(1.2 * var(--w));transform:translateX(calc(-2.3 * var(--w)))}
-.print-when-time .print-icon{width:calc(8.1 * var(--w));height:calc(8.1 * var(--w));margin-top:calc(1 * var(--w))}
-.print-when .print-day,.print-when .print-date,.print-when .print-time{position:static;display:block;width:auto;height:auto;margin:0;white-space:nowrap;font:600 calc(3.8 * var(--w))/1.18 var(--serif);letter-spacing:.035em;text-transform:uppercase;color:var(--ink);font-variant-numeric:lining-nums}
-.print-when .print-day{margin-top:calc(.9 * var(--w));transform:translateX(calc(-1.7 * var(--w)))}
-.print-when .print-time{margin-top:calc(1.25 * var(--w));font-size:calc(5 * var(--w));letter-spacing:.04em}
-.print-when-rule{position:absolute;left:60%;top:29.5%;width:1px;height:62.5%;background:linear-gradient(transparent,var(--gold) 15%,var(--gold) 85%,transparent)}
-.print-where{position:absolute;left:8%;top:68.01%;width:85.2%;display:flex;flex-direction:column;align-items:center;color:var(--ink);text-decoration:none;-webkit-tap-highlight-color:transparent}
-.print-where .print-venue{position:static;width:auto;font:600 calc(6.25 * var(--w))/1.1 var(--serif);letter-spacing:.075em;text-transform:uppercase}
-.print-where .print-address{position:static;width:auto;margin-top:calc(1.35 * var(--w));font:600 calc(4.05 * var(--w))/1.1 var(--serif);letter-spacing:.035em;text-transform:uppercase}
-.print-details-rule{position:absolute;left:34.2%;top:80.7%;width:35.2%}
-.print-details .print-cocktails{left:5%;top:85.4%;width:96%;font:italic 500 calc(4.55 * var(--w))/1.2 var(--serif);letter-spacing:.005em;white-space:nowrap}
+.print-when-day{left:0;width:58%}
+.print-when-time{left:63%;width:37%}
+.print-icon{width:calc(8 * var(--w));height:calc(8 * var(--w));fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.print-when-day .print-icon{margin-top:calc(1 * var(--w))}
+.print-when-time .print-icon{width:calc(8.6 * var(--w));height:calc(8.6 * var(--w));margin-top:calc(.7 * var(--w))}
+.print-when .print-day,.print-when .print-date,.print-when .print-time{position:static;display:block;width:auto;height:auto;margin:0;white-space:nowrap;font:600 calc(4.6 * var(--w))/1.18 var(--serif);letter-spacing:.035em;text-transform:uppercase;color:var(--ink)}
+.print-when .print-day{margin-top:calc(1.1 * var(--w))}
+.print-when .print-time{margin-top:calc(2.9 * var(--w));font-size:calc(6.4 * var(--w));letter-spacing:.04em}
+.print-when-rule{position:absolute;left:60.5%;top:22%;width:1px;height:70%;background:linear-gradient(transparent,var(--gold) 15%,var(--gold) 85%,transparent)}
+.print-details .print-parsi-date{display:block;left:6%;top:33%;width:88%;margin:0;font:italic 500 calc(3.15 * var(--w))/1.2 var(--serif);letter-spacing:.01em;color:var(--ink);opacity:.85;text-align:center;white-space:nowrap}
+.print-where{position:absolute;left:6%;top:65.6%;width:88%;display:flex;flex-direction:column;align-items:center;color:var(--ink);text-decoration:none;-webkit-tap-highlight-color:transparent}
+.print-where .print-venue{position:relative;left:auto;top:auto;width:auto;font:600 calc(7.4 * var(--w))/1.1 var(--serif);letter-spacing:.075em;text-transform:uppercase;color:var(--ink)}
+.print-where .print-pin{position:absolute;right:100%;top:50%;width:calc(6.6 * var(--w));height:calc(6.6 * var(--w));margin-right:calc(1.6 * var(--w));transform:translateY(-56%)}
+.print-where .print-address{position:static;width:auto;margin-top:calc(1.4 * var(--w));font:600 calc(4.4 * var(--w))/1.1 var(--serif);letter-spacing:.035em;text-transform:uppercase;color:var(--ink)}
+.print-details-rule{position:absolute;left:35%;top:79%;width:30%}
+.print-details .print-cocktails{left:5%;top:83.2%;width:90%;font:italic 500 calc(3.95 * var(--w))/1.2 var(--serif);letter-spacing:.005em;color:var(--ink);opacity:.9;text-align:center;white-space:nowrap}
 @media(hover:hover){.print-when:hover .print-icon,.print-where:hover .print-venue{opacity:.8}}
 
-/* Page 3: blessings and compliments side by side, above the ses. */
+/* Page 3: blessings and compliments side by side, above the ses. Both families share one grid: the frame is blank
+   paper (tools/blank_families.py), the script headings sit on one baseline (23.9% of the card), the gold rules and
+   the first names on one line, and each column is centred on 26% / 72% of the card's width (as in the owner's design; the
+   right column is wider because its names are longer). One line per name where it fits at 3.3w. */
 .print-families .print-emblem{left:38.3%;top:3.8%;width:23.4%}
 .print-families .print-heading{line-height:0;font-size:0}
-.print-heading--blessings{left:9.865%!important;top:17.486%!important;width:35.2%!important}
-.print-heading--compliments{left:53.578%!important;top:18.716%!important;width:40.23%!important}
+.print-heading--blessings{left:8.4%!important;top:17.41%!important;width:35.2%!important}
+.print-heading--compliments{left:51.885%!important;top:18.23%!important;width:40.23%!important}
 .print-families .print-flourish{display:flex!important;width:21%;top:27.4%!important}
-.print-flourish--blessings{left:17%!important}
-.print-flourish--compliments{left:63.8%!important}
-.print-families .print-people{top:31.1%!important;width:45%;gap:0;white-space:nowrap;font:600 calc(3.6 * var(--w))/1.653 var(--serif);letter-spacing:0;text-transform:uppercase;color:var(--ink);text-align:center;align-items:center}
-.print-people--blessings{left:6.6%!important;transform:translateX(calc(-1.5 * var(--w)))}
-.print-people--compliments{left:52.6%!important;top:30.9%!important;line-height:1.79!important}
-.print-families--groom .print-people{white-space:normal;font-size:calc(3.4 * var(--w));line-height:1.2!important;gap:calc(1.3 * var(--w))!important;text-wrap:balance}
+.print-flourish--blessings{left:15.5%!important}
+.print-flourish--compliments{left:61.5%!important}
+.print-families .print-people{top:31.4%!important;width:44%;gap:calc(1.9 * var(--w))!important;font:600 calc(3.3 * var(--w))/1.2 var(--serif);letter-spacing:0;text-transform:uppercase;color:var(--ink);text-align:center;align-items:center;white-space:normal}
+.print-families .print-people .keep{white-space:nowrap}
+.print-people--blessings{left:4%!important}
+.print-people--compliments{left:48.5%!important;width:47%!important}
+.print-families--groom .print-people{text-wrap:balance;gap:calc(1.3 * var(--w))!important}
 .print-families--groom .print-people img.family-cameo{width:calc(6 * var(--w));height:calc(7 * var(--w))}
 .print-families--groom .print-people .person--cameo{gap:calc(1.2 * var(--w));margin:0}
 /* Ruzbeh's lists are the longest: tighter so Compliments clears the right border and the rosebud on the tray, and the
    last Blessings line stays above the bird's raised wings at the flower-throw hover (51.6% of the card). */
-.print-families--groom .print-people--blessings{font-size:calc(3.2 * var(--w));gap:calc(.55 * var(--w))!important;line-height:1.14!important}
-.print-families--groom .print-people--compliments{left:51.5%!important;width:41%;font-size:calc(3.2 * var(--w));gap:calc(.55 * var(--w))!important;line-height:1.14!important}
+.print-families--groom .print-people--blessings{font-size:calc(3.2 * var(--w));gap:calc(1.5 * var(--w))!important;line-height:1.12!important}
+.print-families--groom .print-people--compliments{left:51.5%!important;width:41%!important;font-size:calc(3.2 * var(--w));gap:calc(.55 * var(--w))!important;line-height:1.14!important}
 .print-families--groom .print-people--compliments img.family-cameo{width:calc(5.4 * var(--w));height:calc(6.3 * var(--w))}
 
 /* ---------- RSVP keeps its flow, on the cover's paper ---------- */
