@@ -117,6 +117,7 @@
 #rsvp .rsvp-person[hidden]{display:none}
 #rsvp .rsvp-person>legend{float:left;width:100%;margin:0 0 calc(.4 * var(--u));padding:0;font:italic 500 max(15px,calc(4.6 * var(--u)))/1.2 var(--serif);letter-spacing:0;text-transform:none;color:var(--gold-dark)}
 #rsvp .rsvp-person>label{display:flex;flex-direction:column;gap:calc(.6 * var(--u));margin:0}
+#rsvp .rsvp-person>label[hidden]{display:none}
 #rsvp .meal-options{display:grid;grid-template-columns:1fr 1fr;gap:calc(2.2 * var(--u));margin:0;padding:0;border:0}
 #rsvp .meal-options legend{float:left;width:100%;grid-column:1/-1;margin:0 0 calc(1.4 * var(--u));padding:0}
 #rsvp .meal-choice{display:block;margin:0}

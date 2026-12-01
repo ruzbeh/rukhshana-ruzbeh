@@ -1509,6 +1509,7 @@
   const guestDrafts = [];
   let flowStep = 0;
   let activeGuest = 0;
+  let firstGuestRenamed = false;
   const readGuest = row => ({name: row.querySelector('input[type="text"]').value, meal: row.querySelector('input[type="radio"]:checked')?.value || ''});
 
   const guestSurprises = [
@@ -1572,6 +1573,7 @@
       input.type = 'text'; input.maxLength = 100; input.required = true;
       input.autocomplete = 'off'; input.name = `guestName${i + 1}`;
       input.value = guestDrafts[i]?.name || '';
+      if (i === 0) input.addEventListener('input', () => { firstGuestRenamed = true; });
       nameLabel.append(input);
       const mealGroup = document.createElement('fieldset');
       mealGroup.className = 'meal-options';
@@ -1595,8 +1597,24 @@
       row.append(legend, nameLabel, mealGroup);
       guestRows.append(row);
     }
+    syncFirstGuest();
     syncTable(count);
     renderGuestPage();
+  }
+
+  // The reply screen already asked for a name, so Guest 1 takes it: a party of one only picks a meal, and a larger
+  // party sees it filled in, editable in case the reply name is a whole family.
+  function syncFirstGuest() {
+    const firstRow = guestRows.children[0];
+    if (!firstRow) return;
+    const count = guestRows.children.length;
+    const soloParty = count === 1;
+    const replyName = cleanName($('rsvp-name').value).slice(0, 100);
+    const nameInput = firstRow.querySelector('input[type="text"]');
+    if (soloParty) firstGuestRenamed = false;
+    if (!firstGuestRenamed) nameInput.value = replyName;
+    nameInput.parentElement.hidden = soloParty;
+    firstRow.querySelector('legend').textContent = soloParty && replyName ? replyName : `Guest 1 of ${count}`;
   }
   $('rsvp-count').addEventListener('input', syncGuestRows);
   [['seat-remove', -1], ['seat-add', 1]].forEach(([id, step]) => {
@@ -1640,8 +1658,9 @@
     clearCardSurprise();
     flowStep = step;
     form.querySelectorAll('.rs-step').forEach(panel => { panel.hidden = Number(panel.dataset.step) !== step; panel.scrollTop = 0; });
-    const titles = ['Will you join us?', 'How many guests?', 'Name & meal', 'Your reply'];
-    const subtitles = ['The best part of our day? Sharing it with you.', 'Add your favourite people to the celebration.', 'Your name. Your favourite meal.', 'One last look, then send your love our way.'];
+    const soloParty = Number($('rsvp-count').value) === 1;
+    const titles = ['Will you join us?', 'How many guests?', soloParty ? 'Your meal' : 'Name & meal', 'Your reply'];
+    const subtitles = ['The best part of our day? Sharing it with you.', 'Add your favourite people to the celebration.', soloParty ? 'Pick your favourite.' : 'A name and a favourite meal for each guest.', 'One last look, then send your love our way.'];
     $('rs-heading').textContent = titles[step];
     $('rs-subtitle').textContent = subtitles[step];
     document.querySelectorAll('.rs-progress span').forEach((item, index) => { item.classList.toggle('is-current', index === Math.min(step, 2)); item.classList.toggle('is-complete', index < Math.min(step, 2)); });
@@ -1654,7 +1673,7 @@
     $('rs-next').hidden = step === 3;
     $('rsvp-submit').hidden = step !== 3;
     $('rsvp-error').hidden = true;
-    if (step === 2) renderGuestPage();
+    if (step === 2) { syncFirstGuest(); renderGuestPage(); }
     if (step === 3) {
       const attending = form.attending.value === 'yes';
       const people = [...guestRows.children].map(readGuest);
