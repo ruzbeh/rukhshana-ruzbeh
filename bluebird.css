@@ -61,7 +61,7 @@ body{background:var(--paper);background-image:none}
 .cover-card .env-back{inset:0;border-radius:0;box-shadow:none;background:url("assets/art/bluebird/env-back.webp?v=flowers-2") 0 0/100% 100% no-repeat}
 .cover-card .env-window{left:7%;right:7%;top:-250%;bottom:4%}
 .cover-card .env-letter{top:76.9%;border:0;box-shadow:0 -4px 14px rgba(90,60,40,.16)}
-.cover-card .env-front{inset:-5.16% -4.14% -17.86% -3.59%;clip-path:none;border-radius:0;background:url("assets/art/bluebird/env-front.webp?v=bluebird-6") 0 0/100% 100% no-repeat}
+.cover-card .env-front{inset:-5.16% -4.14% -17.86% -3.59%;clip-path:none;border-radius:0;background:url("assets/art/bluebird/env-front.webp?v=noline-1") 0 0/100% 100% no-repeat}
 .cover-card .env-front::before,.cover-card .env-front::after,.cover-card .flap-face--front::before,.cover-card .flap-face--front::after,.cover-card .flap-face--back::after{display:none}
 .cover-card .env-flap{height:71.03%}
 .cover-card .flap-face{clip-path:none;border-radius:0}
