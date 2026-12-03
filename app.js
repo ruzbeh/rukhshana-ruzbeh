@@ -198,6 +198,74 @@
     video.load();
   }
 
+  // ---------- who opened the card, for the couple's dashboard ----------
+  // Previews, automated browsers and phones that have opened the couple's dashboard are never counted.
+  const storedValue = name => { try { return localStorage.getItem(name); } catch (error) { return null; } };
+  const viewsCounted = Boolean(RSVP_ENDPOINT) && (storedValue('wedding-card:count-views') === 'yes'
+    || (location.hostname === 'ruzbeh.github.io' && !navigator.webdriver && !storedValue('wedding-dashboard:key')));
+  const FILM_PROGRESS = ['', 'started', 'skipped', 'watched'];
+  const STEPS_SENT_AT_ONCE = ['calendar', 'map', 'replied'];
+  const cardVisit = {
+    action: 'seen',
+    visit: window.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`,
+    guest,
+    side: host || '',
+    device: deviceKind(),
+    envelope: false,
+    film: '',
+    pages: [],
+    calendar: false,
+    map: false,
+    replied: false
+  };
+  let lastVisitSent = '';
+  let visitSendTimer = 0;
+
+  function deviceKind() {
+    const agent = navigator.userAgent || '';
+    if (/iPhone|iPod/.test(agent)) return 'iPhone';
+    if (/iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) return 'iPad';
+    if (/Android/.test(agent)) return 'Android';
+    if (/Macintosh|Mac OS X/.test(agent)) return 'Mac';
+    if (/Windows/.test(agent)) return 'Windows';
+    return 'Other';
+  }
+
+  // keepalive lets the last update finish after the guest leaves. sendBeacon would also do that, but it carries Google
+  // cookies, which can trip the web app for guests signed in to several Google accounts.
+  function sendCardVisit() {
+    clearTimeout(visitSendTimer);
+    const body = JSON.stringify(cardVisit);
+    if (!viewsCounted || body === lastVisitSent) return;
+    lastVisitSent = body;
+    fetch(RSVP_ENDPOINT, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body, keepalive: true}).catch(() => {});
+  }
+
+  function noteCardVisit(step, value) {
+    if (!viewsCounted) return;
+    if (step === 'film') {
+      if (FILM_PROGRESS.indexOf(value) <= FILM_PROGRESS.indexOf(cardVisit.film)) return;
+      cardVisit.film = value;
+    } else if (step === 'page') {
+      if (cardVisit.pages.includes(value)) return;
+      cardVisit.pages = [...cardVisit.pages, value].sort((a, b) => a - b);
+    } else {
+      if (cardVisit[step]) return;
+      cardVisit[step] = true;
+    }
+    clearTimeout(visitSendTimer);
+    if (STEPS_SENT_AT_ONCE.includes(step)) sendCardVisit();
+    else visitSendTimer = setTimeout(sendCardVisit, 4000);
+  }
+
+  storyVideo.addEventListener('ended', () => { if (filmWanted) noteCardVisit('film', 'watched'); });
+  document.querySelectorAll('.print-when, .print-where').forEach(link => link.addEventListener('click', event => {
+    if (!event.defaultPrevented) noteCardVisit(link.classList.contains('print-when') ? 'calendar' : 'map');
+  }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sendCardVisit(); });
+  window.addEventListener('pagehide', sendCardVisit);
+  sendCardVisit();
+
   const guideActor = $('guide-actor');
   const guideReach = $('guide-reach');
   guideActor.dataset.host = host || '';
@@ -815,6 +883,7 @@
     primeEnvelopeFilm();
     hideGuide();
     state = 'opening';
+    noteCardVisit('envelope');
     const run = ++openingRun;
     const stillOpening = () => state === 'opening' && run === openingRun;
     deliveryControl.hidden = true;
@@ -1058,6 +1127,7 @@
     state = 'film';
     body.classList.add('is-playing-story');
     storySeen = true;
+    noteCardVisit('film', 'started');
     stage.inert = true;
     const session = ++filmSession;
     filmWanted = true;
@@ -1091,6 +1161,7 @@
 
   function skipFilm() {
     if (state !== 'film') return;
+    noteCardVisit('film', 'skipped');
     if (releaseFilm) releaseFilm();
     state = 'deck';
     endStory();
@@ -1192,6 +1263,7 @@
   function setActivePage(n) {
     const changed = currentPage !== n;
     currentPage = n;
+    if (state === 'deck') noteCardVisit('page', n);
     if (changed) clearCardSurprise();
     stage.classList.toggle('is-rsvp', n === pageCount);
     if (changed && state === 'deck') {
@@ -1831,6 +1903,7 @@
     try {
       if (RSVP_ENDPOINT) {
         await sendToEndpoint(reply);
+        noteCardVisit('replied');
         showDone(reply, {sent: true});
       } else if (RSVP_WHATSAPP) {
         window.open(whatsappLink(text), '_blank', 'noopener');

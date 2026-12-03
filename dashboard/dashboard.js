@@ -9,7 +9,9 @@
   const STALE_AFTER_MS = 60 * 1000;
   const SIDE_LABELS = {all: 'Everyone', ruzbeh: 'Ruzbeh’s side', rukhshana: 'Rukhshana’s side', unassigned: 'No side set'};
   const SIGNATURE_BY_SIDE = {ruzbeh: 'Ruzbeh & Rukhshana', rukhshana: 'Rukhshana & Ruzbeh', unassigned: 'Ruzbeh & Rukhshana'};
-  const VIEWS = ['overview', 'waiting', 'replies', 'gifts'];
+  const VIEWS = ['overview', 'waiting', 'opened', 'replies', 'gifts'];
+  const PAGE_NAMES = ['Invitation', 'Details', 'Blessings', 'RSVP'];
+  const FILM_WORDS = {watched: 'Watched the film', skipped: 'Skipped the film', started: 'Started the film', '': 'Film not played'};
 
   const $ = id => document.getElementById(id);
   const demo = new URLSearchParams(location.search).has('demo');
@@ -23,8 +25,10 @@
     view: VIEWS.includes(stored('view')) ? stored('view') : 'overview',
     replyFilter: 'all',
     giftFilter: 'open',
+    openedFilter: 'all',
     waitingQuery: '',
-    replyQuery: ''
+    replyQuery: '',
+    openedQuery: ''
   };
 
   // ---------- storage ----------
@@ -250,6 +254,32 @@
   const replies = () => state.data.replies.filter(inSide);
   const gifts = () => state.data.gifts.filter(inSide);
   const waitingInvitations = () => invitations().filter(item => !item.replied);
+  const openedElsewhere = () => (state.data.seenElsewhere || []).filter(inSide);
+  const linkTitle = name => name || 'Link without a name';
+
+  function openedRows() {
+    const listed = invitations().map(item => ({...item, seen: item.seen || null, offList: false}));
+    const elsewhere = openedElsewhere().map(entry => ({
+      name: entry.name,
+      side: entry.side,
+      seen: entry,
+      offList: true,
+      replied: entry.replied || replies().some(reply => reply.invitation && nameKey(reply.invitation) === nameKey(entry.name))
+    }));
+    return [...listed, ...elsewhere].sort((a, b) => {
+      if (!a.seen !== !b.seen) return a.seen ? -1 : 1;
+      if (a.seen) return String(b.seen.lastAt).localeCompare(String(a.seen.lastAt));
+      return a.name.localeCompare(b.name);
+    });
+  }
+
+  function furthestStep(row) {
+    if (row.replied) return 'Replied';
+    if (row.seen.pages.includes(4)) return 'Saw the RSVP';
+    if (row.seen.film === 'watched') return 'Watched the film';
+    if (row.seen.envelope) return 'Opened envelope';
+    return 'Opened the link';
+  }
 
   function sortedWaiting() {
     return waitingInvitations().sort((a, b) => {
@@ -308,7 +338,7 @@
       $('main').replaceChildren(h('div', {class: 'view'}, h('div', {class: 'skeleton'}), h('div', {class: 'skeleton'})));
       return;
     }
-    const views = {overview: renderOverview, waiting: renderWaiting, replies: renderReplies, gifts: renderGifts};
+    const views = {overview: renderOverview, waiting: renderWaiting, opened: renderOpened, replies: renderReplies, gifts: renderGifts};
     const view = views[state.view]();
     if (state.view !== lastRenderedView) view.classList.add('is-entering');
     lastRenderedView = state.view;
@@ -337,17 +367,66 @@
   function renderOverview() {
     const sum = totals();
     const list = invitations();
-    if (!list.length && !replies().length) {
+    if (!list.length && !replies().length && !openedElsewhere().length) {
       return h('div', {class: 'view'}, h('div', {class: 'empty'},
         h('p', {class: 'empty-title', text: state.side === 'all' ? 'No invitations yet' : `Nothing on ${SIDE_LABELS[state.side]} yet`}),
         h('p', {text: 'Add one row per invitation to the Invites tab of the sheet. Replies show up here as they arrive.'})));
     }
     return h('div', {class: 'view'},
       heroCard(sum, list),
+      landingCard(list),
       catererCard(sum),
       state.side === 'all' ? familyCard() : null,
       latestCard(),
+      latestOpensCard(),
       attentionCard());
+  }
+
+  const LANDING_STEPS = [
+    ['Invited', () => true],
+    ['Opened', item => Boolean(item.seen)],
+    ['Watched the film', item => Boolean(item.seen && item.seen.film === 'watched')],
+    ['Reached the RSVP', item => Boolean(item.seen && item.seen.pages.includes(4))],
+    ['Replied', item => item.replied]
+  ];
+
+  function landingCard(list) {
+    const elsewhere = openedElsewhere();
+    const seeAll = h('button', {class: 'link-button', type: 'button', onclick: () => { state.openedFilter = 'all'; go('opened'); }}, 'Who opened what', icon('chevron'));
+    if (!list.length) {
+      if (!elsewhere.length) return null;
+      return h('section', {class: 'card'},
+        h('p', {class: 'label', text: 'Opened the card'}),
+        h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(elsewhere.length)}),
+          h('span', {class: 'big-unit', text: elsewhere.length === 1 ? 'link' : 'links'})),
+        h('p', {class: 'fine', text: 'Add your guest list to the Invites tab of the sheet to see who hasn’t opened theirs yet.'}),
+        seeAll);
+    }
+    const quiet = list.filter(item => item.seen && !item.replied).length;
+    return h('section', {class: 'card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'How the card is landing'})),
+      h('div', {class: 'meals funnel'}, LANDING_STEPS.map(([label, test]) => {
+        const count = list.filter(test).length;
+        return h('div', {class: 'meal'},
+          h('span', {text: label}),
+          h('span', {class: 'meal-bar'}, h('span', {style: `--share:${(count / list.length) * 100}%`})),
+          h('span', {class: 'meal-count', text: numberFormat.format(count)}));
+      })),
+      quiet ? h('p', {class: 'fine', text: `${plural(quiet, 'invitation')} opened but not replied yet.`}) : null,
+      elsewhere.length ? h('p', {class: 'fine', text: `Also opened from ${plural(elsewhere.length, 'link')} not on your invite list.`}) : null,
+      seeAll);
+  }
+
+  function latestOpensCard() {
+    const rows = openedRows().filter(row => row.seen).slice(0, 4);
+    if (!rows.length) return null;
+    return h('section', {class: 'card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'Latest opens'})),
+      h('ul', {class: 'mini-list'}, rows.map(row => h('li', {},
+        h('button', {class: 'mini-row', type: 'button', onclick: () => { state.openedFilter = 'all'; state.openedQuery = row.name; go('opened'); }},
+          h('span', {class: 'grow'}, h('span', {class: 'name', text: linkTitle(row.name)}), h('span', {class: 'when', text: ago(row.seen.lastAt)})),
+          h('span', {class: `chip ${row.replied ? 'chip--coming' : 'chip--quiet'}`, text: furthestStep(row)}))))),
+      h('button', {class: 'link-button', type: 'button', onclick: () => { state.openedFilter = 'all'; go('opened'); }}, 'Who opened what', icon('chevron')));
   }
 
   function heroCard(sum, list) {
@@ -526,6 +605,9 @@
       h('p', {class: 'item-meta'},
         state.side === 'all' ? sideTag(invitation.side) : null,
         invitation.phone ? h('span', {text: invitation.phone}) : h('span', {text: 'No phone'}),
+        invitation.seen
+          ? h('span', {class: 'opened', text: `Opened ${ago(invitation.seen.lastAt)}${invitation.seen.pages.includes(4) ? ', saw the RSVP' : ''}`})
+          : h('span', {text: 'Not opened'}),
         invitation.remindedAt
           ? h('span', {class: 'reminded', text: `Reminded ${ago(invitation.remindedAt)}`})
           : h('span', {text: 'Not reminded yet'})),
@@ -558,6 +640,82 @@
       count > 6 || state.waitingQuery ? searchBox(state.waitingQuery, 'Search names', value => { state.waitingQuery = value; renderWaitingList(); }) : null,
       waitingList);
     queueMicrotask(renderWaitingList);
+    return view;
+  }
+
+  // ---------- opened ----------
+
+  const OPENED_FILTERS = {
+    all: {label: 'All', test: () => true},
+    opened: {label: 'Opened', test: row => Boolean(row.seen)},
+    unopened: {label: 'Not opened', test: row => !row.seen},
+    quiet: {label: 'Opened, no reply', test: row => Boolean(row.seen) && !row.replied}
+  };
+
+  function journey(seen) {
+    const steps = [
+      ['Opened envelope', seen.envelope],
+      [FILM_WORDS[seen.film] || FILM_WORDS[''], seen.film === 'watched' ? true : seen.film ? 'part' : false],
+      ...PAGE_NAMES.map((name, index) => [name, seen.pages.includes(index + 1)]),
+      ...(seen.calendar ? [['Added to calendar', true]] : []),
+      ...(seen.map ? [['Opened the map', true]] : [])
+    ];
+    return h('ol', {class: 'journey', 'aria-label': 'What they saw'}, steps.map(([label, done]) =>
+      h('li', {class: done === true ? 'is-done' : done ? 'is-part' : null}, label)));
+  }
+
+  function openedItem(row) {
+    const seen = row.seen;
+    const status = row.replied ? h('span', {class: 'chip chip--coming', text: 'Replied'})
+      : seen ? h('span', {class: 'chip chip--alert', text: 'Opened'})
+        : h('span', {class: 'chip chip--quiet', text: 'Not opened'});
+    return h('li', {class: 'item'},
+      h('div', {class: 'item-top'}, h('p', {class: 'item-name', text: linkTitle(row.name)}), status),
+      h('p', {class: 'item-meta'},
+        state.side === 'all' ? sideTag(row.side) : null,
+        seen ? h('span', {class: 'opened', text: `Opened ${ago(seen.lastAt)}`}) : h('span', {text: row.remindedAt ? `Reminded ${ago(row.remindedAt)}` : 'Link not opened yet'}),
+        seen && seen.visits > 1 ? h('span', {text: `${plural(seen.visits, 'visit')} since ${shortDate(seen.firstAt)}`}) : null,
+        seen && seen.devices.length ? h('span', {text: seen.devices.join(' & ')}) : null,
+        row.offList ? h('span', {class: 'chip chip--quiet', text: row.name ? 'Not on your list' : 'No name in the link'}) : null),
+      seen ? journey(seen) : null);
+  }
+
+  let openedList = null;
+  function renderOpenedList() {
+    if (!openedList || !openedList.isConnected) return;
+    const all = openedRows();
+    const rows = all.filter(OPENED_FILTERS[state.openedFilter].test).filter(row => matches(state.openedQuery, row.name));
+    openedList.replaceChildren(...(rows.length ? rows.map(openedItem) : [h('li', {class: 'empty'},
+      h('p', {class: 'empty-title', text: all.length ? 'No match' : 'Nobody has opened it yet'}),
+      h('p', {text: all.length ? 'Try another filter or name.' : 'Names show up here the moment someone opens their card.'}))]));
+  }
+
+  function renderOpened() {
+    const all = openedRows();
+    const listed = invitations();
+    const openedCount = listed.filter(item => item.seen).length;
+    const filterKeys = listed.length ? Object.keys(OPENED_FILTERS) : ['all'];
+    if (!filterKeys.includes(state.openedFilter)) state.openedFilter = 'all';
+    openedList = h('ul', {class: 'list'});
+    const filters = filterKeys.length > 1 ? h('div', {class: 'filters', role: 'group', 'aria-label': 'Show'}, filterKeys.map(name => h('button', {
+      class: 'filter', type: 'button', 'aria-pressed': String(state.openedFilter === name),
+      onclick: event => {
+        state.openedFilter = name;
+        event.currentTarget.parentNode.querySelectorAll('.filter').forEach(button => button.setAttribute('aria-pressed', String(button === event.currentTarget)));
+        renderOpenedList();
+      }
+    }, OPENED_FILTERS[name].label, h('b', {text: all.filter(OPENED_FILTERS[name].test).length})))) : null;
+    const title = listed.length ? `${numberFormat.format(openedCount)} of ${plural(listed.length, 'invitation')} opened`
+      : all.length ? `${plural(all.length, 'link')} opened` : 'Opened';
+    const view = h('div', {class: 'view'},
+      h('div', {class: 'view-head'},
+        h('h2', {class: 'view-title', text: title}),
+        h('p', {class: 'view-text', text: 'Who opened their card and how far they got. Opens from this browser aren’t counted.'})),
+      h('div', {class: 'tools'},
+        all.length > 6 || state.openedQuery ? searchBox(state.openedQuery, 'Search names', value => { state.openedQuery = value; renderOpenedList(); }) : null,
+        filters),
+      openedList);
+    queueMicrotask(renderOpenedList);
     return view;
   }
 
@@ -811,6 +969,7 @@
     document.querySelectorAll('.tabs button').forEach(button => button.addEventListener('click', () => {
       state.waitingQuery = '';
       state.replyQuery = '';
+      state.openedQuery = '';
       go(button.dataset.view);
     }));
     $('refresh').addEventListener('click', load);
