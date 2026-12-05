@@ -617,7 +617,7 @@
 
   function chooseStoryLayout() {
     const portrait = window.innerHeight >= window.innerWidth;
-    const wanted = portrait ? 'assets/our-story-mobile-wc14.mp4' : 'assets/our-story-wc14.mp4';
+    const wanted = portrait ? 'assets/our-story-mobile-wc15.mp4' : 'assets/our-story-wc15.mp4';
     filmScreen.dataset.layout = portrait ? 'portrait' : 'landscape';
     storyVideo.poster = portrait ? 'assets/story-mobile-poster-wc4.jpg' : 'assets/story-poster-wc4.jpg';
     if (storySource.getAttribute('src') !== wanted && storyVideo.paused) {
