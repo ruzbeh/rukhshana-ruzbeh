@@ -1575,19 +1575,136 @@
   const chip = label => { const button = document.createElement('button'); button.type = 'button'; button.className = 'chip'; button.textContent = label; return button; };
 
   const meals = ['Parsi non veg', 'Parsi veg', 'Jain veg', 'Veg'];
-  const mealIcons = [
-    '<path d="M14 5c5-3 9 2 6 6-2 3-5 4-8 2l-5 5-2-2 5-5c-1-2 1-5 4-6Z"/><path d="m5 16-2-1-1 2 2 2 2-1"/>',
-    '<path d="M20 4C9 2 3 8 6 15c7 4 14-2 14-11Z"/><path d="M4 21 16 9M9 16v-5m0 5h5"/>',
-    '<path d="M12 21V10M12 14C5 15 3 10 4 6c6-1 9 3 8 8ZM12 10c-1-6 3-9 8-8 1 5-2 9-8 8Z"/>',
-    '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M2 3v5m-2-5v5m4-5v5M2 8v13M23 3v18"/>'
-  ];
   const guestRows = $('rsvp-guests');
   const guestDrafts = [];
   let flowStep = 0;
-  let activeGuest = 0;
   let firstGuestRenamed = false;
-  const readGuest = row => ({name: row.querySelector('input[type="text"]').value, meal: row.querySelector('input[type="radio"]:checked')?.value || ''});
+  const readGuest = row => ({name: row.querySelector('.guest-name').value, meal: row.querySelector('.guest-meal').value});
 
+  // owner 6 Dec: a big party typed one guest per screen. Now every guest is one row on a single list, one tap gives
+  // everyone the same meal, the keyboard's Next goes to the next name, a pasted list fills a row per name, and names
+  // already on the invitation ("Freny & Sohrab Patwa") are filled in.
+  function namesOnInvitation() {
+    if (invitees.length > 1) return invitees.slice(0, 20);
+    if (!guest || /\b(?:family|parivar)\b|^the\s/i.test(guest)) return [];
+    const pair = guest.match(/^(.+?)\s+(?:&|and)\s+(.+)$/i);
+    if (!pair) return [];
+    let [, first, second] = pair.map(part => part.trim());
+    if (!/\s/.test(first) && /\s/.test(second)) first = `${first} ${second.split(/\s+/).pop()}`;
+    return [first, second];
+  }
+  const invitedParty = namesOnInvitation();
+  invitedParty.forEach((name, i) => { guestDrafts[i] = {name, meal: ''}; });
+  if (invitedParty.length > 1) $('rsvp-count').value = String(invitedParty.length);
+  const namesPasted = text => String(text || '').split(/\s*(?:[,;\n\r]+|\s&\s|\s+and\s+)\s*/i).map(cleanName).filter(Boolean);
+
+  const mealForAll = $('meal-for-all-choices');
+  meals.forEach(meal => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'meal-all-choice';
+    button.dataset.meal = meal;
+    button.textContent = meal;
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => {
+      guestRows.querySelectorAll('.guest-meal').forEach(select => { select.value = meal; });
+      guestRows.querySelectorAll('.rsvp-person').forEach(row => row.classList.remove('is-missing'));
+      syncMealForAll();
+      $('rsvp-error').hidden = true;
+    });
+    mealForAll.append(button);
+  });
+  function syncMealForAll() {
+    const chosen = [...guestRows.querySelectorAll('.guest-meal')].map(select => select.value);
+    const shared = chosen.length && chosen.every(meal => meal && meal === chosen[0]) ? chosen[0] : '';
+    mealForAll.querySelectorAll('.meal-all-choice').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.meal === shared)));
+  }
+
+  function saveDrafts() {
+    guestRows.querySelectorAll('.rsvp-person').forEach((row, i) => { guestDrafts[i] = readGuest(row); });
+  }
+  function setGuestCount(count, {focusRow = -1} = {}) {
+    $('rsvp-count').value = String(Math.max(1, Math.min(20, count)));
+    syncGuestRows({drafted: true});
+    const row = guestRows.children[focusRow];
+    if (row) row.querySelector('.guest-name').focus();
+  }
+
+  function guestRow(i, count) {
+    const row = document.createElement('li');
+    row.className = 'rsvp-person';
+    const number = document.createElement('span');
+    number.className = 'guest-number';
+    number.setAttribute('aria-hidden', 'true');
+    number.textContent = String(i + 1);
+    const input = document.createElement('input');
+    input.type = 'text'; input.className = 'guest-name'; input.maxLength = 100; input.required = i === 0;
+    input.autocomplete = 'off'; input.name = `guestName${i + 1}`; input.enterKeyHint = i === count - 1 ? 'done' : 'next';
+    input.placeholder = i === 0 ? 'Your name' : 'Name (optional)';
+    input.setAttribute('aria-label', `Guest ${i + 1} name`);
+    input.value = guestDrafts[i]?.name || '';
+    if (i === 0) input.addEventListener('input', () => { firstGuestRenamed = true; });
+    input.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      const next = guestRows.children[i + 1];
+      if (next) next.querySelector('.guest-name').focus();
+      else input.blur();
+    });
+    input.addEventListener('paste', event => {
+      const names = namesPasted(event.clipboardData?.getData('text'));
+      if (names.length < 2) return;
+      event.preventDefault();
+      saveDrafts();
+      names.slice(0, 20 - i).forEach((name, offset) => { guestDrafts[i + offset] = {name, meal: guestDrafts[i + offset]?.meal || ''}; });
+      if (i === 0) firstGuestRenamed = true;
+      const filledTo = Math.min(20, i + names.length);
+      setGuestCount(Math.max(guestRows.children.length, filledTo), {focusRow: Math.min(filledTo, 19)});
+    });
+    const meal = document.createElement('select');
+    meal.className = 'guest-meal'; meal.name = `guestMeal${i + 1}`; meal.required = true;
+    meal.setAttribute('aria-label', `Guest ${i + 1} meal`);
+    meal.append(new Option('Meal', ''), ...meals.map(choice => new Option(choice, choice)));
+    meal.value = guestDrafts[i]?.meal || '';
+    meal.addEventListener('change', () => { row.classList.remove('is-missing'); syncMealForAll(); });
+    row.append(number, input, meal);
+    if (i > 0) {
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'guest-remove'; remove.textContent = '×';
+      remove.setAttribute('aria-label', `Remove guest ${i + 1}`);
+      remove.addEventListener('click', () => {
+        saveDrafts();
+        guestDrafts.splice(i, 1);
+        setGuestCount(guestRows.children.length - 1);
+        $('rsvp-error').hidden = true;
+      });
+      row.append(remove);
+    }
+    return row;
+  }
+
+  function syncGuestRows({drafted = false} = {}) {
+    const count = Number($('rsvp-count').value);
+    if (!Number.isInteger(count) || count < 1 || count > 20) return;
+    if (!drafted) saveDrafts();
+    guestRows.replaceChildren(...Array.from({length: count}, (_, i) => guestRow(i, count)));
+    syncFirstGuest();
+    syncTable(count);
+    syncMealForAll();
+    renderGuestList();
+  }
+
+  // The reply screen already asked for a name, so Guest 1 takes it: a party of one only picks a meal, and a larger
+  // party sees it filled in (the first name on the invitation when it names two), editable in case it is a family.
+  function syncFirstGuest() {
+    const firstRow = guestRows.children[0];
+    if (!firstRow) return;
+    const soloParty = guestRows.children.length === 1;
+    const replyName = cleanName($('rsvp-name').value).slice(0, 100);
+    const invitationUnchanged = replyName === guest.slice(0, 100);
+    if (soloParty) firstGuestRenamed = false;
+    if (!firstGuestRenamed) firstRow.querySelector('.guest-name').value = !soloParty && invitationUnchanged && invitedParty.length > 1 ? invitedParty[0] : replyName;
+  }
   const guestSurprises = [
     'Solo entry. Main-character energy.',
     'Double trouble. We approve.',
@@ -1633,66 +1750,7 @@
     if (flowStep === 1 && count !== previousCount) celebrateGuestCount(count);
   }
 
-  function syncGuestRows() {
-    const count = Number($('rsvp-count').value);
-    if (!Number.isInteger(count) || count < 1 || count > 20) return;
-    guestRows.querySelectorAll('.rsvp-person').forEach((row, i) => { guestDrafts[i] = readGuest(row); });
-    guestRows.replaceChildren();
-    for (let i = 0; i < count; i++) {
-      const row = document.createElement('fieldset');
-      row.className = 'rsvp-person';
-      const legend = document.createElement('legend');
-      legend.textContent = `Guest ${i + 1} of ${count}`;
-      const nameLabel = document.createElement('label');
-      nameLabel.textContent = 'Guest name';
-      const input = document.createElement('input');
-      input.type = 'text'; input.maxLength = 100; input.required = true;
-      input.autocomplete = 'off'; input.name = `guestName${i + 1}`;
-      input.value = guestDrafts[i]?.name || '';
-      if (i === 0) input.addEventListener('input', () => { firstGuestRenamed = true; });
-      nameLabel.append(input);
-      const mealGroup = document.createElement('fieldset');
-      mealGroup.className = 'meal-options';
-      const mealLegend = document.createElement('legend');
-      mealLegend.textContent = 'Meal';
-      mealGroup.append(mealLegend);
-      meals.forEach((meal, mealIndex) => {
-        const label = document.createElement('label');
-        label.className = 'meal-choice';
-        const radio = document.createElement('input');
-        radio.type = 'radio'; radio.name = `guestMeal${i + 1}`; radio.value = meal; radio.required = true;
-        radio.checked = guestDrafts[i]?.meal === meal;
-        const visual = document.createElement('span');
-        visual.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${mealIcons[mealIndex]}</svg>`;
-        const text = document.createElement('span');
-        text.textContent = meal;
-        visual.append(text);
-        label.append(radio, visual);
-        mealGroup.append(label);
-      });
-      row.append(legend, nameLabel, mealGroup);
-      guestRows.append(row);
-    }
-    syncFirstGuest();
-    syncTable(count);
-    renderGuestPage();
-  }
-
-  // The reply screen already asked for a name, so Guest 1 takes it: a party of one only picks a meal, and a larger
-  // party sees it filled in, editable in case the reply name is a whole family.
-  function syncFirstGuest() {
-    const firstRow = guestRows.children[0];
-    if (!firstRow) return;
-    const count = guestRows.children.length;
-    const soloParty = count === 1;
-    const replyName = cleanName($('rsvp-name').value).slice(0, 100);
-    const nameInput = firstRow.querySelector('input[type="text"]');
-    if (soloParty) firstGuestRenamed = false;
-    if (!firstGuestRenamed) nameInput.value = replyName;
-    nameInput.parentElement.hidden = soloParty;
-    firstRow.querySelector('legend').textContent = soloParty && replyName ? replyName : `Guest 1 of ${count}`;
-  }
-  $('rsvp-count').addEventListener('input', syncGuestRows);
+  $('rsvp-count').addEventListener('input', () => syncGuestRows());
   [['seat-remove', -1], ['seat-add', 1]].forEach(([id, step]) => {
     $(id).addEventListener('click', () => {
       const current = Number($('rsvp-count').value);
@@ -1701,33 +1759,32 @@
       $('rsvp-error').hidden = true;
     });
   });
+  $('guest-add-row').addEventListener('click', () => {
+    saveDrafts();
+    setGuestCount(guestRows.children.length + 1, {focusRow: guestRows.children.length});
+    $('rsvp-error').hidden = true;
+  });
   syncGuestRows();
 
-  function renderGuestPage(focus = false) {
-    const rows = [...guestRows.children];
-    activeGuest = Math.max(0, Math.min(activeGuest, rows.length - 1));
-    rows.forEach((row, index) => { row.hidden = index !== activeGuest; });
-    const tabs = $('guest-tabs');
-    tabs.replaceChildren();
-    rows.forEach((row, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = String(index + 1).padStart(2, '0');
-      button.setAttribute('aria-label', `Guest ${index + 1}`);
-      button.setAttribute('aria-pressed', String(index === activeGuest));
-      const person = readGuest(row);
-      if (person.name.trim() && person.meal) button.classList.add('is-complete');
-      button.addEventListener('click', () => { activeGuest = index; renderGuestPage(true); updateNextLabel(); });
-      tabs.append(button);
-    });
-    if (focus && rows[activeGuest]) {
-      const legend = rows[activeGuest].querySelector("legend");
-      legend.tabIndex = -1;
-      legend.focus({preventScroll: true});
-    }
+  function renderGuestList() {
+    const count = guestRows.children.length;
+    const soloParty = count === 1;
+    const panel = guestRows.closest('.rs-step');
+    panel.classList.toggle('is-solo', soloParty);
+    guestRows.hidden = soloParty;
+    $('meal-for-all-label').textContent = soloParty ? 'Your meal' : 'Same meal for everyone?';
+    $('guest-add-row').hidden = count >= 20;
+    $('guest-add-row').textContent = soloParty ? '+ Add a guest' : '+ Add another guest';
+  }
+  // owner 6 Dec: the first name matters, the rest are nice to have. A guest left without a name reaches the sheet as
+  // "Guest 3 of Meher Irani", so the dashboard still counts their meal.
+  function guestsForReply() {
+    const people = [...guestRows.children].map(row => { const person = readGuest(row); return {name: cleanName(person.name).slice(0, 100), meal: person.meal}; });
+    const leadName = people[0]?.name || '';
+    return people.map((person, i) => ({...person, name: person.name || (i > 0 && leadName ? `Guest ${i + 1} of ${leadName}`.slice(0, 100) : '')}));
   }
   function updateNextLabel() {
-    $('rs-next').textContent = flowStep === 2 && activeGuest < guestRows.children.length - 1 ? 'Next guest →' : flowStep === 2 ? 'Review →' : 'Next →';
+    $('rs-next').textContent = flowStep === 2 ? 'Review →' : 'Next →';
   }
   function showReplyStep(step) {
     const previousStep = flowStep;
@@ -1735,8 +1792,8 @@
     flowStep = step;
     form.querySelectorAll('.rs-step').forEach(panel => { panel.hidden = Number(panel.dataset.step) !== step; panel.scrollTop = 0; });
     const soloParty = Number($('rsvp-count').value) === 1;
-    const titles = ['Will you join us?', 'How many guests?', soloParty ? 'Your meal' : 'Name & meal', 'Your reply'];
-    const subtitles = ['The best part of our day? Sharing it with you.', 'Add your favourite people to the celebration.', soloParty ? 'Pick your favourite.' : 'A name and a favourite meal for each guest.', 'One last look, then send your love our way.'];
+    const titles = ['Will you join us?', 'How many guests?', soloParty ? 'Your meal' : 'Names & meals', 'Your reply'];
+    const subtitles = ['The best part of our day? Sharing it with you.', 'Add your favourite people to the celebration.', soloParty ? 'Pick your favourite.' : 'One tap for everyone’s meal; names after yours are optional.', 'One last look, then send your love our way.'];
     $('rs-heading').textContent = titles[step];
     $('rs-subtitle').textContent = subtitles[step];
     document.querySelectorAll('.rs-progress span').forEach((item, index) => { item.classList.toggle('is-current', index === Math.min(step, 2)); item.classList.toggle('is-complete', index < Math.min(step, 2)); });
@@ -1749,7 +1806,7 @@
     $('rs-next').hidden = step === 3;
     $('rsvp-submit').hidden = step !== 3;
     $('rsvp-error').hidden = true;
-    if (step === 2) { syncFirstGuest(); renderGuestPage(); }
+    if (step === 2) { syncFirstGuest(); renderGuestList(); }
     if (step === 3) {
       const attending = form.attending.value === 'yes';
       const people = [...guestRows.children].map(readGuest);
@@ -1777,22 +1834,28 @@
       return showReplyStep(2);
     }
     if (flowStep === 2) {
-      const row = guestRows.children[activeGuest];
-      const person = readGuest(row);
-      if (!person.name.trim()) return replyError(`What’s Guest ${activeGuest + 1}’s name?`, row.querySelector('input[type=text]'));
-      if (!meals.includes(person.meal)) return replyError('Choose a meal for this guest.', row.querySelector('input[type=radio]'));
-      if (activeGuest < guestRows.children.length - 1) { activeGuest++; renderGuestPage(true); updateNextLabel(); $('rsvp-error').hidden = true; }
-      else {
-        const invalid = [...guestRows.children].findIndex(item => { const draft = readGuest(item); return !draft.name.trim() || !meals.includes(draft.meal); });
-        if (invalid !== -1) { activeGuest = invalid; renderGuestPage(); updateNextLabel(); return replyError('Please finish this guest’s name and meal.'); }
-        showReplyStep(3);
+      const rows = [...guestRows.children];
+      const soloParty = rows.length === 1;
+      rows.forEach(row => row.classList.remove('is-missing'));
+      const unfed = rows.findIndex(row => !meals.includes(readGuest(row).meal));
+      if (soloParty && unfed !== -1) return replyError('Choose your meal.', mealForAll.querySelector('button'));
+      const leadUnnamed = !cleanName(readGuest(rows[0]).name);
+      const missing = leadUnnamed ? {row: rows[0], what: 'name'} : unfed !== -1 ? {row: rows[unfed], what: 'meal'} : null;
+      if (missing) {
+        const index = rows.indexOf(missing.row);
+        missing.row.classList.add('is-missing');
+        const mealsLeft = rows.filter(row => !meals.includes(readGuest(row).meal)).length;
+        const message = missing.what === 'name' ? 'Add your name on the first line' : `Choose a meal for ${cleanName(readGuest(missing.row).name) || `guest ${index + 1}`}`;
+        replyError(missing.what === 'meal' && mealsLeft > 1 ? `${message} (${mealsLeft} meals left).` : `${message}.`, missing.row.querySelector(missing.what === 'name' ? '.guest-name' : '.guest-meal'));
+        requestAnimationFrame(() => missing.row.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'}));
+        return;
       }
+      showReplyStep(3);
     }
   }
   $('rs-next').addEventListener('click', advanceReply);
   $('rs-back').addEventListener('click', () => {
     if (flowStep === 3) showReplyStep(form.attending.value === 'yes' ? 2 : 0);
-    else if (flowStep === 2 && activeGuest > 0) { activeGuest--; renderGuestPage(true); updateNextLabel(); }
     else showReplyStep(flowStep - 1);
   });
   form.addEventListener('input', () => { $('rsvp-error').hidden = true; });
@@ -1875,18 +1938,12 @@
     const countValue = Number($('rsvp-count').value);
     if (attending === 'yes' && (!Number.isInteger(countValue) || countValue < 1 || countValue > 20)) { error.textContent = 'How many of you are coming? Enter 1 to 20.'; error.hidden = false; $('rsvp-count').focus(); return; }
     const partySize = attending === 'yes' ? countValue : 0;
-    const guests = attending === 'yes' ? [...guestRows.querySelectorAll('.rsvp-person')].map(row => { const person = readGuest(row); return {name: cleanName(person.name).slice(0, 100), meal: person.meal}; }) : [];
+    const guests = attending === 'yes' ? guestsForReply() : [];
     if (attending === 'yes') {
       const invalid = guests.findIndex(person => !person.name || !meals.includes(person.meal));
       if (invalid !== -1) {
-        error.textContent = `Please enter a name and choose a meal for Guest ${invalid + 1}.`;
-        error.hidden = false;
-        activeGuest = invalid;
         showReplyStep(2);
-        error.textContent = `Please finish Guest ${invalid + 1}’s name and meal.`;
-        error.hidden = false;
-        const row = guestRows.children[invalid];
-        row.querySelector(!guests[invalid].name ? 'input[type="text"]' : 'input[type="radio"]').focus();
+        advanceReply();
         return;
       }
     }

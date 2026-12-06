@@ -27,10 +27,10 @@
   <link rel="stylesheet" href="real-flowers.css?v=bluebird-4">
   <link rel="stylesheet" href="bluebird.css?v=round2-dec7-1">
   <link rel="stylesheet" href="bluebird-art.css?v=dec1-fixes-1">
-  <link rel="stylesheet" href="bluebird-rsvp.css?v=rsvp-3-dec1-name">
+  <link rel="stylesheet" href="bluebird-rsvp.css?v=rsvp-4-list">
   <link rel="stylesheet" href="bird-motion.css?v=deck-dec6-1">
   <link rel="stylesheet" href="bird-deck.css?v=deck-dec7-1">
-  <script src="app.js?v=bluebird-35-round2" defer></script>
+  <script src="app.js?v=bluebird-36-rsvplist" defer></script>
   <script src="bird-deck.js?v=deck-dec7-1" defer></script>
 </head>
 <body class="is-sealed theme-bluebird" data-handover="off" data-page-guide="off">
@@ -224,8 +224,12 @@
                 </div>
               </section>
               <section class="rs-step" data-step="2" aria-label="Guest names and meals" hidden>
-                <div id="guest-tabs" class="guest-tabs" role="group" aria-label="Choose a guest"></div>
-                <div id="rsvp-guests" class="rsvp-guests"></div>
+                <div class="meal-for-all" role="group" aria-labelledby="meal-for-all-label">
+                  <p class="meal-for-all-label" id="meal-for-all-label">Same meal for everyone?</p>
+                  <div class="meal-for-all-choices" id="meal-for-all-choices"></div>
+                </div>
+                <ol id="rsvp-guests" class="rsvp-guests guest-list" aria-label="Your guests"></ol>
+                <button id="guest-add-row" class="guest-add-row" type="button">+ Add another guest</button>
               </section>
               <section class="rs-step" data-step="3" aria-label="Review your reply" hidden>
                 <div class="rs-review"><span class="rs-review-heart" aria-hidden="true">♡</span><p id="rs-review-summary"></p><p id="rs-review-meals"></p></div>
