@@ -1,5 +1,5 @@
-// A small .xlsx writer: inline strings, numbers and dates, a bold frozen header row, column widths.
-// No autofilter or defined names, which are the usual cause of Excel's "repair this file" prompt.
+// A small .xlsx writer (inline strings, numbers and dates, a bold frozen header row, column widths) and a reader for the
+// first sheet of a guest list. The writer skips autofilter and defined names, the usual cause of Excel's "repair" prompt.
 (root => {
   'use strict';
 
@@ -104,7 +104,7 @@
       return `<row r="${number}">${columns.map((column, index) => cellXml(row[index], column.type, `${columnName(index)}${number}`)).join('')}</row>`;
     }).join('');
     const widths = columns.map((column, index) =>
-      `<col min="${index + 1}" max="${index + 1}" width="${column.width || 14}" customWidth="1"/>`).join('');
+      `<col min="${index + 1}" max="${index + 1}" width="${column.width || 14}" customWidth="1"${column.type === 'text' ? ` style="${STYLE.text}"` : ''}/>`).join('');
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="${NAMESPACE}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widths}</cols><sheetData>${header}${body}</sheetData></worksheet>`;
   }
@@ -143,7 +143,127 @@
     return storedZip(files, now);
   }
 
-  const api = {workbook, crc32, columnName, excelSerial};
+  // ---------- reading ----------
+
+  const decoder = new TextDecoder();
+
+  async function inflateRaw(bytes) {
+    if (typeof DecompressionStream !== 'function') throw new Error('This browser can’t open Excel files. Save the list as CSV and upload that.');
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  function zipEntries(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let end = -1;
+    for (let at = bytes.length - 22; at >= Math.max(0, bytes.length - 65557); at--) {
+      if (view.getUint32(at, true) === 0x06054b50) { end = at; break; }
+    }
+    if (end < 0) throw new Error('That file isn’t an Excel file');
+    const entries = new Map();
+    let at = view.getUint32(end + 16, true);
+    for (let index = view.getUint16(end + 10, true); index > 0; index--) {
+      if (view.getUint32(at, true) !== 0x02014b50) throw new Error('That Excel file looks damaged');
+      const nameLength = view.getUint16(at + 28, true);
+      const localAt = view.getUint32(at + 42, true);
+      const dataAt = localAt + 30 + view.getUint16(localAt + 26, true) + view.getUint16(localAt + 28, true);
+      entries.set(decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength)), {
+        method: view.getUint16(at + 10, true),
+        data: bytes.subarray(dataAt, dataAt + view.getUint32(at + 20, true))
+      });
+      at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    }
+    return entries;
+  }
+
+  const XML_ENTITIES = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'"};
+  const unescapeXml = text => text.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (whole, name) => {
+    if (name[0] !== '#') return XML_ENTITIES[name.toLowerCase()];
+    const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+    return Number.isFinite(code) ? String.fromCodePoint(code) : whole;
+  });
+  const attribute = (tag, name) => {
+    const found = new RegExp(`\\s${name}="([^"]*)"`).exec(tag);
+    return found ? unescapeXml(found[1]) : '';
+  };
+  const textRuns = xml => [...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)]
+    .map(found => unescapeXml(found[1])).join('');
+  const columnIndex = letters => [...letters].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0) - 1;
+
+  // Rows of the first sheet as arrays of strings; row n of the sheet is at index n - 1.
+  async function readTable(bytes, {inflate = inflateRaw} = {}) {
+    const entries = zipEntries(bytes);
+    const text = async name => {
+      const entry = entries.get(name);
+      if (!entry) return '';
+      if (entry.method === 0) return decoder.decode(entry.data);
+      if (entry.method === 8) return decoder.decode(await inflate(entry.data));
+      throw new Error('That Excel file uses a packing this page can’t read. Save it as CSV and upload that.');
+    };
+    const workbookXml = await text('xl/workbook.xml');
+    if (!workbookXml) throw new Error('That file isn’t an Excel workbook');
+    const firstSheet = /<sheet\b[^>]*>/.exec(workbookXml);
+    const relationId = firstSheet ? attribute(firstSheet[0], '[\\w]+:id') : '';
+    const relationships = [...(await text('xl/_rels/workbook.xml.rels')).matchAll(/<Relationship\b[^>]*>/g)].map(found => found[0]);
+    const relationTag = relationships.find(tag => attribute(tag, 'Id') === relationId);
+    const target = relationTag ? attribute(relationTag, 'Target') : 'worksheets/sheet1.xml';
+    const sheetPath = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
+    const shared = [...(await text('xl/sharedStrings.xml')).matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>|<si\b[^>]*\/>/g)]
+      .map(found => textRuns(found[1] || ''));
+    const rows = [];
+    let nextRow = 0;
+    for (const rowMatch of (await text(sheetPath)).matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+      const rowNumber = Number(attribute(`<row${rowMatch[1]}>`, 'r')) || nextRow + 1;
+      nextRow = rowNumber;
+      const cells = [];
+      let nextColumn = 0;
+      for (const cellMatch of (rowMatch[2] || '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const tag = `<c${cellMatch[1]}>`;
+        const reference = /^([A-Z]+)/.exec(attribute(tag, 'r'));
+        const column = reference ? columnIndex(reference[1]) : nextColumn;
+        nextColumn = column + 1;
+        const inner = cellMatch[2] || '';
+        const valueMatch = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(inner);
+        const value = valueMatch ? unescapeXml(valueMatch[1]) : '';
+        const type = attribute(tag, 't');
+        cells[column] = type === 's' ? shared[Number(value)] || ''
+          : type === 'inlineStr' ? textRuns(inner)
+            : type === 'b' ? (value === '1' ? 'TRUE' : 'FALSE')
+              : value;
+      }
+      rows[rowNumber - 1] = Array.from(cells, cell => (cell == null ? '' : String(cell)));
+    }
+    return Array.from(rows, row => row || []);
+  }
+
+  function readCsv(text) {
+    const clean = String(text).replace(/^﻿/, '');
+    const firstLine = clean.split(/\r?\n/, 1)[0];
+    const delimiter = [';', '\t', ','].reduce((best, candidate) =>
+      (firstLine.split(candidate).length > firstLine.split(best).length ? candidate : best), ',');
+    const rows = [[]];
+    let field = '';
+    let quoted = false;
+    for (let index = 0; index < clean.length; index++) {
+      const character = clean[index];
+      if (quoted) {
+        if (character === '"' && clean[index + 1] === '"') { field += '"'; index++; }
+        else if (character === '"') quoted = false;
+        else field += character;
+      } else if (character === '"' && field === '') quoted = true;
+      else if (character === delimiter) { rows[rows.length - 1].push(field); field = ''; }
+      else if (character === '\n' || character === '\r') {
+        if (character === '\r' && clean[index + 1] === '\n') index++;
+        rows[rows.length - 1].push(field);
+        field = '';
+        rows.push([]);
+      } else field += character;
+    }
+    rows[rows.length - 1].push(field);
+    return rows.filter((row, index) => index < rows.length - 1 || row.some(cell => cell !== ''));
+  }
+
+  const api = {workbook, crc32, columnName, excelSerial, readTable, readCsv};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.WeddingXlsx = api;
 })(typeof self !== 'undefined' ? self : this);

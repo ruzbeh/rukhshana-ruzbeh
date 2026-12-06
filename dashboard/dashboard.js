@@ -9,12 +9,15 @@
   const LIVE_EVERY_MS = 30 * 1000;
   const SIDE_LABELS = {all: 'Everyone', ruzbeh: 'Ruzbeh’s side', rukhshana: 'Rukhshana’s side', unassigned: 'No side set'};
   const SIGNATURE_BY_SIDE = {ruzbeh: 'Ruzbeh & Rukhshana', rukhshana: 'Rukhshana & Ruzbeh', unassigned: 'Ruzbeh & Rukhshana'};
-  const VIEWS = ['overview', 'live', 'waiting', 'opened', 'replies', 'gifts'];
+  const VIEWS = ['overview', 'live', 'waiting', 'opened', 'replies', 'gifts', 'send'];
   const PAGE_NAMES = ['Invitation', 'Details', 'Blessings', 'RSVP'];
   const FILM_WORDS = {watched: 'Watched the film', skipped: 'Skipped the film', started: 'Started the film', '': 'Film not played'};
   const OPEN_KINDS = ['opened', 'envelope', 'film', 'pages', 'calendar', 'map'];
   const REPLY_KINDS = ['reply', 'changed'];
   const SIDE_NAMES = {ruzbeh: 'Ruzbeh', rukhshana: 'Rukhshana', unassigned: ''};
+  const PASSWORD_MIN_LENGTH = 8;
+  const PASSWORD_PROMPT = 'Type your dashboard password.';
+  const LINK_PROMPT = 'Paste your private dashboard link. It is in the Summary tab of the RSVP sheet.';
 
   const $ = id => document.getElementById(id);
   const demo = new URLSearchParams(location.search).has('demo');
@@ -31,6 +34,13 @@
     freshKeys: new Set(),
     liveSeenAtOnEnter: '',
     exportData: null,
+    upload: null,
+    emailQuota: null,
+    emailProblem: '',
+    quotaLoading: false,
+    sending: null,
+    testEmailOpen: false,
+    whatsappAll: false,
     side: stored('side') || 'all',
     view: VIEWS.includes(stored('view')) ? stored('view') : 'overview',
     replyFilter: 'all',
@@ -64,11 +74,14 @@
   }
 
   function takeLinkFromAddress() {
-    if (!location.hash) return;
+    if (!location.hash) return false;
     const fragment = new URLSearchParams(location.hash.slice(1));
-    if (fragment.get('k')) remember('key', fragment.get('k').trim());
+    const linkKey = (fragment.get('k') || '').trim();
+    const isNewKey = Boolean(linkKey) && linkKey !== stored('key');
+    if (linkKey) remember('key', linkKey);
     if (fragment.get('e')) remember('endpoint', fragment.get('e').trim());
     history.replaceState(null, '', location.pathname + location.search);
+    return isNewKey;
   }
 
   const endpoint = () => ENDPOINT || stored('endpoint');
@@ -90,6 +103,7 @@
     if (!result.ok) {
       const error = new Error(result.error || 'The sheet said no');
       error.locked = result.error === 'locked';
+      error.reply = result;
       throw error;
     }
     return result;
@@ -128,6 +142,33 @@
       demoData.gifts = demoData.gifts.filter(gift => gift.id !== extra.id);
       return {ok: true, gifts: copy(demoData.gifts)};
     }
+    if (action === 'setPassword') return {ok: true};
+    const demoSent = invitation => (invitation.sent = invitation.sent || {email: '', whatsapp: '', emailError: ''});
+    if (action === 'emailQuota') return {ok: true, quota: 100};
+    if (action === 'testEmail') return {ok: true, quota: 99};
+    if (action === 'markWhatsApp') {
+      demoData.invitations.filter(item => item.name === extra.invitation).forEach(item => { demoSent(item).whatsapp = new Date().toISOString(); });
+      return {ok: true};
+    }
+    if (action === 'sendEmails') {
+      const wanted = extra.only ? new Set(extra.only.map(nameKey)) : null;
+      const pending = demoData.invitations.filter(item => item.email && !(item.sent && item.sent.email) && (!wanted || wanted.has(nameKey(item.name))));
+      pending.slice(0, 20).forEach(item => Object.assign(demoSent(item), {email: new Date().toISOString(), emailError: ''}));
+      return {ok: true, sent: Math.min(20, pending.length), failed: [], left: Math.max(0, pending.length - 20), quota: 80};
+    }
+    if (action === 'importGuests') {
+      let added = 0;
+      let updated = 0;
+      extra.guests.forEach(guest => {
+        const known = demoData.invitations.find(item => nameKey(item.name) === nameKey(guest.name));
+        if (known) { Object.assign(known, {phone: guest.phone || known.phone, email: guest.email || known.email}); updated++; return; }
+        demoData.invitations.push({name: guest.name, side: guest.side || 'unassigned', phone: guest.phone, email: guest.email,
+          link: `https://ruzbeh.github.io/rukhshana-ruzbeh/?guest=${encodeURIComponent(guest.name)}`, remindedAt: '', replied: false,
+          attending: null, partySize: 0, seen: null, sent: null});
+        added++;
+      });
+      return {ok: true, added, updated, unchanged: 0, skipped: []};
+    }
     throw new Error('Unknown action');
   }
 
@@ -143,6 +184,7 @@
     if (!quiet) document.body.classList.add('is-refreshing');
     try {
       const data = await call('dashboard');
+      if (!demo && !accessKey()) return;
       const signature = dataSignature(data);
       state.fetchedAt = Date.now();
       state.liveOk = true;
@@ -162,7 +204,7 @@
         forget('key');
         forget('snapshot');
         state.data = null;
-        showConnect('This link no longer opens the dashboard. Open the newest link from the Summary tab of the RSVP sheet.');
+        showConnect({message: 'Please log in again. Type your password, or open the newest link from the Summary tab of the RSVP sheet.'});
       } else if (quiet) {
         renderChrome();
       } else if (state.data) {
@@ -205,7 +247,7 @@
   }
 
   function pollLive() {
-    if (document.visibilityState !== 'visible' || !state.data || state.loading) return;
+    if (document.visibilityState !== 'visible' || !state.data || state.loading || (!demo && !accessKey())) return;
     if (state.renderPending) renderKeepingPlace();
     if (!navigator.onLine) {
       state.liveOk = false;
@@ -240,7 +282,10 @@
     check: '<path d="m5.5 12.5 4 4 9-9"/>',
     plus: '<path d="M12 5.5v13M5.5 12h13"/>',
     download: '<path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19.5h14"/>',
-    sheet: '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M4.5 9.5h15M4.5 14.5h15M10 4.5v15"/>'
+    sheet: '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M4.5 9.5h15M4.5 14.5h15M10 4.5v15"/>',
+    upload: '<path d="M12 20V9m0 0-4 4m4-4 4 4"/><path d="M5 4.5h14"/>',
+    mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
+    back: '<path d="m15 6-6 6 6 6"/>'
   };
 
   function icon(name) {
@@ -367,10 +412,13 @@
     $('app').hidden = false;
   }
 
-  function showConnect(message) {
+  function showConnect({mode = 'password', message = ''} = {}) {
+    const byLink = mode === 'link' || !endpoint();
     $('app').hidden = true;
     $('connect').hidden = false;
-    if (message) $('connect-text').textContent = message;
+    $('login-form').hidden = byLink;
+    $('connect-form').hidden = !byLink;
+    $('connect-text').textContent = message || (byLink ? LINK_PROMPT : PASSWORD_PROMPT);
     $('connect-endpoint-field').hidden = Boolean(ENDPOINT);
     $('connect-endpoint').required = !ENDPOINT;
     $('connect-endpoint').value = stored('endpoint');
@@ -416,7 +464,7 @@
       $('main').replaceChildren(h('div', {class: 'view'}, h('div', {class: 'skeleton'}), h('div', {class: 'skeleton'})));
       return;
     }
-    const views = {overview: renderOverview, live: renderLive, waiting: renderWaiting, opened: renderOpened, replies: renderReplies, gifts: renderGifts};
+    const views = {overview: renderOverview, live: renderLive, waiting: renderWaiting, opened: renderOpened, replies: renderReplies, gifts: renderGifts, send: renderSend};
     const view = views[state.view]();
     if (state.view !== lastRenderedView) view.classList.add('is-entering');
     lastRenderedView = state.view;
@@ -439,6 +487,7 @@
       state.freshKeys = new Set();
       if (state.data) remember('liveSeenAt', newestActivityAt(state.data) || stored('liveSeenAt'));
     }
+    if (view === 'send' && state.view !== 'send') Object.assign(state, {emailQuota: null, emailProblem: '', whatsappAll: false});
     state.view = view;
     remember('view', view);
     render();
@@ -451,20 +500,41 @@
     const sum = totals();
     const list = invitations();
     if (!list.length && !replies().length && !openedElsewhere().length) {
-      return h('div', {class: 'view'}, h('div', {class: 'empty'},
+      return h('div', {class: 'view'}, passwordCard(), h('div', {class: 'empty'},
         h('p', {class: 'empty-title', text: state.side === 'all' ? 'No invitations yet' : `Nothing on ${SIDE_LABELS[state.side]} yet`}),
-        h('p', {text: 'Add one row per invitation to the Invites tab of the sheet. Replies show up here as they arrive.'})));
+        h('p', {text: 'Upload your guest list from Excel, then send the invitations by email and WhatsApp from here.'}),
+        h('p', {}, h('button', {class: 'button button--primary', type: 'button', style: 'margin-top:14px', onclick: () => go('send')}, icon('upload'), 'Upload your guest list'))), accountRow());
     }
     const hasActivity = Array.isArray(state.data.activity);
     return h('div', {class: 'view'},
+      passwordCard(),
       heroCard(sum, list),
+      inviteCard(list),
       hasActivity ? liveCard() : null,
       landingCard(list),
       catererCard(sum),
       state.side === 'all' ? familyCard() : null,
       latestCard(),
       hasActivity ? null : latestOpensCard(),
-      attentionCard());
+      attentionCard(),
+      accountRow());
+  }
+
+  function passwordCard() {
+    if (demo || !state.data || state.data.hasPassword !== false) return null;
+    return h('section', {class: 'card attention'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'Make a password'})),
+      h('p', {class: 'password-text', text: 'Then either of you can open this dashboard on any phone by typing it. No link needed.'}),
+      h('button', {class: 'button button--primary button--small', type: 'button', onclick: openPasswordDialog}, 'Set a password'));
+  }
+
+  function accountRow() {
+    if (demo) return null;
+    return h('div', {class: 'account-row'},
+      h('button', {class: 'link-button', type: 'button', onclick: openPasswordDialog},
+        state.data && state.data.hasPassword ? 'Change password' : 'Set a password'),
+      h('span', {'aria-hidden': 'true', text: '·'}),
+      h('button', {class: 'link-button', type: 'button', onclick: logOut}, 'Log out of this phone'));
   }
 
   const LANDING_STEPS = [
@@ -695,7 +765,8 @@
           : h('span', {text: 'Not opened'}),
         invitation.remindedAt
           ? h('span', {class: 'reminded', text: `Reminded ${ago(invitation.remindedAt)}`})
-          : h('span', {text: 'Not reminded yet'})),
+          : h('span', {text: 'Not reminded yet'}),
+        invitedAt(invitation) ? h('span', {text: `Invited ${ago(invitedAt(invitation))}`}) : h('span', {text: 'Not invited yet'})),
       h('div', {class: 'item-actions'}, actions));
     return item;
   }
@@ -809,7 +880,8 @@
   const LIVE_FILTERS = {
     all: {label: 'Everything', test: () => true},
     opens: {label: 'Opens', test: event => OPEN_KINDS.includes(event.kind)},
-    replies: {label: 'Replies', test: event => REPLY_KINDS.includes(event.kind)}
+    replies: {label: 'Replies', test: event => REPLY_KINDS.includes(event.kind)},
+    sent: {label: 'Sent', test: event => event.kind === 'invited'}
   };
 
   function listText(words) {
@@ -831,17 +903,22 @@
       case 'map': return 'Opened the map';
       case 'reply': return event.attending ? `Replied: ${coming}` : 'Replied: can’t come';
       case 'changed': return event.attending ? `Changed reply: ${coming}` : 'Changed reply: can’t come';
+      case 'invited':
+        if (event.failed) return 'Invitation email didn’t go';
+        return event.channel === 'Email' ? 'Invitation sent by email' : 'Invitation opened in WhatsApp to send';
       default: return String(event.kind || '');
     }
   }
 
   function eventDetail(event) {
+    if (event.kind === 'invited') return event.failed ? event.detail || '' : '';
     if (!REPLY_KINDS.includes(event.kind)) return '';
     return [event.givenName ? `as ${event.givenName}` : '', event.guests, event.note ? `“${event.note}”` : ''].filter(Boolean).join(' · ');
   }
 
   function eventTone(event) {
     if (REPLY_KINDS.includes(event.kind)) return event.attending ? 'yes' : 'no';
+    if (event.kind === 'invited') return event.failed ? 'no' : 'sent';
     return event.kind === 'opened' ? 'open' : 'step';
   }
 
@@ -963,9 +1040,10 @@
       const key = nameKey(reply.invitation || reply.name);
       if (!replyByName.has(key)) replyByName.set(key, reply);
     });
-    const guestRow = (name, side, phone, onList, seen, remindedAt, link) => {
+    const guestRow = (name, side, phone, onList, seen, remindedAt, link, email = '', sent = null) => {
       const reply = replyByName.get(nameKey(name));
-      return [linkTitle(name), sideName(side), phone || '', onList ? 'Yes' : 'No', yes(seen),
+      return [linkTitle(name), sideName(side), phone || '', email || '', sent ? sent.email : '', sent ? sent.whatsapp : '',
+        sent && sent.emailError ? sent.emailError : '', onList ? 'Yes' : 'No', yes(seen),
         seen ? seen.firstAt : '', seen ? seen.lastAt : '', seen ? seen.visits : '', seen ? seen.devices.join(', ') : '',
         seen ? yes(seen.envelope) : '', seen ? (seen.film ? seen.film.charAt(0).toUpperCase() + seen.film.slice(1) : '') : '',
         seen ? pagesText(seen.pages) : '', seen ? yes(seen.calendar) : '', seen ? yes(seen.map) : '',
@@ -981,10 +1059,13 @@
     const sides = ['all', 'ruzbeh', 'rukhshana', ...(data.totals.unassigned && data.totals.unassigned.invitations ? ['unassigned'] : [])];
     const sideHeaders = {all: 'Everyone', ruzbeh: 'Ruzbeh', rukhshana: 'Rukhshana', unassigned: 'No side'};
     const summaryRow = (label, pick) => [label, ...sides.map(side => pick(data.totals[side] || data.totals.all))];
+    const sentRow = (label, test) => [label, ...sides.map(side => data.invitations.filter(item => (side === 'all' || item.side === side) && test(item)).length)];
 
     return [
       {name: 'Summary', columns: [{header: 'What', width: 30}, ...sides.map(side => ({header: sideHeaders[side], type: 'number', width: 12}))], rows: [
         summaryRow('Invitations on your list', sum => sum.invitations),
+        sentRow('Invitation emailed', item => item.sent && item.sent.email),
+        sentRow('WhatsApp opened to send', item => item.sent && item.sent.whatsapp),
         summaryRow('Opened the card', sum => sum.opened || 0),
         summaryRow('Replied', sum => sum.replied),
         summaryRow('Still waiting', sum => sum.waiting),
@@ -996,13 +1077,15 @@
         [`File made ${new Date().toLocaleString('en-IN', {dateStyle: 'medium', timeStyle: 'short'})}`]
       ]},
       {name: 'Guests', columns: [
-        {header: 'Invitation', width: 30}, {header: 'Side', width: 11}, {header: 'Phone', width: 16}, {header: 'On invite list', width: 12},
+        {header: 'Invitation', width: 30}, {header: 'Side', width: 11}, {header: 'Phone', width: 16}, {header: 'Email', width: 28},
+        {header: 'Invitation emailed', type: 'date', width: 21}, {header: 'WhatsApp opened to send', type: 'date', width: 21},
+        {header: 'Email problem', width: 24}, {header: 'On invite list', width: 12},
         {header: 'Opened the card', width: 10}, {header: 'First opened', type: 'date', width: 21}, {header: 'Last opened', type: 'date', width: 21},
         {header: 'Visits', type: 'number', width: 8}, {header: 'Devices', width: 14}, {header: 'Opened envelope', width: 10},
         {header: 'Film', width: 10}, {header: 'Pages seen', width: 34}, {header: 'Added to calendar', width: 10}, {header: 'Opened map', width: 10},
         {header: 'Replied', width: 9}, {header: 'Coming', width: 9}, {header: 'Party size', type: 'number', width: 9},
         {header: 'Reminded at', type: 'date', width: 21}, {header: 'Personal link', width: 50}],
-      rows: [...data.invitations.map(item => guestRow(item.name, item.side, item.phone, true, item.seen, item.remindedAt, item.link)),
+      rows: [...data.invitations.map(item => guestRow(item.name, item.side, item.phone, true, item.seen, item.remindedAt, item.link, item.email, item.sent)),
         ...seenOffList, ...repliedOffList]},
       {name: 'Activity', columns: [
         {header: 'When', type: 'date', width: 21}, {header: 'Who', width: 30}, {header: 'Side', width: 11},
@@ -1061,18 +1144,15 @@
     $('export-save').disabled = false;
   }
 
-  async function saveExport() {
-    if (!state.exportData) return;
-    const name = exportFileName();
-    const file = new File([state.exportData], name, {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  async function saveFile(bytes, name) {
+    const file = new File([bytes], name, {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const phone = window.matchMedia('(pointer: coarse)').matches;
     if (phone && navigator.canShare && navigator.canShare({files: [file]})) {
       try {
         await navigator.share({files: [file], title: name});
-        $('export-dialog').close();
-        return;
+        return 'shared';
       } catch (error) {
-        if (error.name === 'AbortError') return;
+        if (error.name === 'AbortError') return '';
       }
     }
     const url = URL.createObjectURL(file);
@@ -1081,8 +1161,376 @@
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    $('export-dialog').close();
     toast(`Saved ${name}`);
+    return 'saved';
+  }
+
+  async function saveExport() {
+    if (!state.exportData) return;
+    if (await saveFile(state.exportData, exportFileName())) $('export-dialog').close();
+  }
+
+  // ---------- sending the invitations ----------
+
+  const sentBy = (invitation, channel) => Boolean(invitation.sent && invitation.sent[channel]);
+  const invitedAt = invitation => (invitation.sent ? [invitation.sent.email, invitation.sent.whatsapp].filter(Boolean).sort().pop() || '' : '');
+  const coupleFor = side => SIGNATURE_BY_SIDE[side] || SIGNATURE_BY_SIDE.unassigned;
+
+  function normalPhone(value) {
+    const text = String(value == null ? '' : value).trim().replace(/^'/, '');
+    if (!text) return '';
+    const international = /^(\+|00)/.test(text);
+    let digits = text.replace(/\D/g, '');
+    if (text.startsWith('00')) digits = digits.slice(2);
+    if (!international && digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+    if (!international && digits.length === 10) digits = `91${digits}`;
+    if (digits.length < 8 || digits.length > 15) return '';
+    return digits.length === 12 && digits.startsWith('91') ? `+91 ${digits.slice(2, 7)} ${digits.slice(7)}` : `+${digits}`;
+  }
+
+  function normalEmail(value) {
+    const text = String(value == null ? '' : value).trim().toLowerCase();
+    return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(text) ? text : '';
+  }
+
+  function sideFromText(value) {
+    const text = String(value == null ? '' : value).trim().toLowerCase();
+    if (/^(ruzbeh|groom|boy)\b/.test(text)) return 'ruzbeh';
+    if (/^(rukhshana|rukshana|bride|girl)\b/.test(text)) return 'rukhshana';
+    return '';
+  }
+
+  function inviteText(invitation) {
+    return `Dear ${invitation.name.replace(/^the\s+/i, '')},\n\nWith great joy, we invite you to celebrate our wedding on ${WEDDING_LABEL}.\n\n`
+      + `Open your invitation here (turn your sound on, the card has music):\n${invitation.link}\n\nWith love,\n${coupleFor(invitation.side)}`;
+  }
+
+  function sendCounts(list) {
+    const withEmail = list.filter(item => item.email);
+    const withPhone = list.filter(item => whatsappNumber(item.phone));
+    return {
+      total: list.length,
+      withEmail: withEmail.length,
+      emailed: withEmail.filter(item => sentBy(item, 'email')).length,
+      withPhone: withPhone.length,
+      whatsapped: withPhone.filter(item => sentBy(item, 'whatsapp')).length,
+      invited: list.filter(item => invitedAt(item)).length,
+      unreachable: list.filter(item => !item.email && !whatsappNumber(item.phone)).length
+    };
+  }
+
+  function inviteCard(list) {
+    const count = sendCounts(list);
+    if (!count.total) return null;
+    return h('section', {class: 'card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'Invitations sent'})),
+      h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.invited)}),
+        h('span', {class: 'big-unit', text: `of ${plural(count.total, 'invitation')}`})),
+      h('p', {class: 'fine', text: `Email ${numberFormat.format(count.emailed)} of ${numberFormat.format(count.withEmail)} · WhatsApp ${numberFormat.format(count.whatsapped)} of ${numberFormat.format(count.withPhone)}`}),
+      h('button', {class: 'link-button', type: 'button', onclick: () => go('send')},
+        count.invited < count.total ? 'Send invitations' : 'Guest list and sending', icon('chevron')));
+  }
+
+  function renderSend() {
+    const list = invitations();
+    const count = sendCounts(list);
+    if (state.emailQuota === null && !state.quotaLoading && !state.emailProblem && count.withEmail) fetchEmailQuota();
+    return h('div', {class: 'view send-view'},
+      h('button', {class: 'link-button back-link', type: 'button', onclick: () => go('overview')}, icon('back'), 'Overview'),
+      h('div', {class: 'view-head'},
+        h('h2', {class: 'view-title', text: 'Send invitations'}),
+        h('p', {class: 'view-text', text: state.side === 'all'
+          ? 'Upload your guest list, then send by email and WhatsApp. Every invitation sent is written to the Sent tab of the sheet.'
+          : `Showing ${SIDE_LABELS[state.side]} only. Sending here sends to these invitations only.`})),
+      guestListCard(count),
+      count.total ? emailCard(list, count) : null,
+      count.total ? whatsappCard(list, count) : null,
+      count.unreachable ? h('p', {class: 'fine send-note', text: `${plural(count.unreachable, 'invitation')} ${count.unreachable === 1 ? 'has' : 'have'} no phone or email yet. Add them to your file and upload it again.`}) : null);
+  }
+
+  function guestListCard(count) {
+    const picker = h('input', {type: 'file', hidden: true, accept: '.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      onchange: event => {
+        const file = event.target.files[0];
+        event.target.value = '';
+        if (file) openUpload(file);
+      }});
+    return h('section', {class: 'card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: '1 · Guest list'})),
+      count.total
+        ? h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.total)}), h('span', {class: 'big-unit', text: count.total === 1 ? 'invitation' : 'invitations'}))
+        : h('p', {class: 'send-lead', text: 'One row per invitation in Excel: the name as printed on the card, the side, a WhatsApp number and an email.'}),
+      count.total ? h('p', {class: 'fine', text: `${numberFormat.format(count.withPhone)} with a WhatsApp number · ${numberFormat.format(count.withEmail)} with an email`}) : null,
+      h('div', {class: 'send-actions'},
+        h('button', {class: `button button--small${count.total ? '' : ' button--primary'}`, type: 'button', onclick: () => picker.click()},
+          icon('upload'), count.total ? 'Upload more' : 'Upload Excel or CSV'),
+        h('button', {class: 'button button--small', type: 'button', onclick: downloadTemplate}, icon('download'), 'Get the template')),
+      h('p', {class: 'fine', text: 'Uploading again adds new names and fills in blanks. It never removes anyone or wipes a number.'}),
+      picker);
+  }
+
+  function emailProblemText(error) {
+    const message = String(error && error.message || error);
+    if (/permission|authori[sz]/i.test(message)) return 'Email isn’t switched on yet. In the Apps Script editor, run allowEmail once and press Allow.';
+    return `Couldn’t reach Gmail: ${message}`;
+  }
+
+  async function fetchEmailQuota() {
+    state.quotaLoading = true;
+    try {
+      state.emailQuota = (await call('emailQuota')).quota;
+      state.emailProblem = '';
+    } catch (error) {
+      if (error.locked) { load(); return; }
+      state.emailProblem = emailProblemText(error);
+    } finally {
+      state.quotaLoading = false;
+      if (state.view === 'send') renderKeepingPlace();
+    }
+  }
+
+  function emailCard(list, count) {
+    const pending = list.filter(item => item.email && !sentBy(item, 'email'));
+    const failed = pending.filter(item => item.sent && item.sent.emailError);
+    const quota = state.emailQuota;
+    const canSend = quota === null ? pending.length : Math.min(pending.length, quota);
+    const quotaText = state.emailProblem
+      || (quota === null ? (count.withEmail ? 'Checking how many emails Gmail allows today…' : '')
+        : pending.length > quota ? `Gmail lets you send ${numberFormat.format(quota)} more today. Press again tomorrow for the rest.`
+          : `Gmail lets you send ${numberFormat.format(quota)} more today.`);
+    const testAddress = h('input', {type: 'email', value: stored('testEmail'), placeholder: 'you@example.com', 'aria-label': 'Your email address', autocomplete: 'email'});
+    const testButton = h('button', {class: 'button button--small', type: 'submit'}, 'Send test');
+    return h('section', {class: 'card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: '2 · Email'})),
+      h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.emailed)}),
+        h('span', {class: 'big-unit', text: `of ${numberFormat.format(count.withEmail)} sent`})),
+      h('p', {class: 'fine', text: !count.withEmail ? 'No email addresses on the list yet.'
+        : pending.length ? `${plural(pending.length, 'invitation')} still to email. Each gets the card picture and their own link, from your Gmail.`
+          : 'Everyone with an email has theirs.'}),
+      quotaText ? h('p', {class: `fine${state.emailProblem ? ' send-problem' : ''}`, text: quotaText}) : null,
+      failed.length ? h('ul', {class: 'send-failed'},
+        h('li', {text: `${failed.length === 1 ? 'This one' : 'These'} didn’t go. Correct the address in your file and upload it again:`}),
+        failed.map(item => h('li', {}, h('b', {text: item.name}), ` · ${item.sent.emailError}`))) : null,
+      state.sending ? h('p', {class: 'send-progress', role: 'status', text: `Sending… ${numberFormat.format(state.sending.done)} of ${numberFormat.format(state.sending.total)}`}) : null,
+      h('div', {class: 'send-actions'},
+        h('button', {class: 'button button--primary button--small', type: 'button', disabled: !canSend || Boolean(state.sending) || Boolean(state.emailProblem),
+          onclick: () => sendEmails(pending, canSend)}, icon('mail'), canSend ? `Email ${plural(canSend, 'invitation')}` : 'Nothing to send'),
+        count.withEmail ? h('button', {class: 'button button--small', type: 'button', 'aria-expanded': String(state.testEmailOpen),
+          onclick: () => { state.testEmailOpen = !state.testEmailOpen; renderKeepingPlace(); }}, 'Send me a test') : null),
+      state.testEmailOpen ? h('form', {class: 'send-test', onsubmit: event => {
+        event.preventDefault();
+        sendTestEmail(testAddress.value.trim(), testButton);
+      }}, testAddress, testButton) : null);
+  }
+
+  async function sendEmails(pending, total) {
+    if (!total || state.sending) return;
+    const whose = state.side === 'all' ? '' : ` on ${SIDE_LABELS[state.side]}`;
+    if (!confirm(`Send ${plural(total, 'invitation')}${whose} by email now? Emails can’t be taken back.`)) return;
+    state.sending = {done: 0, total};
+    renderKeepingPlace();
+    const only = state.side === 'all' ? undefined : pending.map(item => item.name);
+    let failed = 0;
+    try {
+      for (;;) {
+        const reply = await call('sendEmails', {only});
+        state.sending.done += reply.sent;
+        failed += reply.failed.length;
+        state.emailQuota = reply.quota;
+        renderKeepingPlace();
+        if (!reply.sent || !reply.left || !reply.quota || state.sending.done >= total) break;
+      }
+      const done = state.sending.done;
+      toast(failed ? `Emailed ${plural(done, 'invitation')}. ${failed} didn’t go, see the list.` : `Emailed ${plural(done, 'invitation')}`);
+    } catch (error) {
+      if (!error.locked) toast(emailProblemText(error));
+    } finally {
+      state.sending = null;
+      load();
+    }
+  }
+
+  async function sendTestEmail(address, button) {
+    if (!normalEmail(address)) { toast('That email address looks wrong'); return; }
+    button.disabled = true;
+    try {
+      const reply = await call('testEmail', {to: address});
+      remember('testEmail', address);
+      state.emailQuota = reply.quota;
+      state.testEmailOpen = false;
+      toast(`Test sent to ${address}. Check your inbox.`);
+      renderKeepingPlace();
+    } catch (error) {
+      if (error.locked) load();
+      else toast(emailProblemText(error));
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function whatsappCard(list, count) {
+    const reachable = list.filter(item => whatsappNumber(item.phone));
+    const pending = reachable.filter(item => !sentBy(item, 'whatsapp'));
+    const done = reachable.filter(item => sentBy(item, 'whatsapp'))
+      .sort((a, b) => String(b.sent.whatsapp).localeCompare(String(a.sent.whatsapp)));
+    const shown = state.whatsappAll ? pending : pending.slice(0, 6);
+    return h('section', {class: 'card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: '3 · WhatsApp'})),
+      h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.whatsapped)}),
+        h('span', {class: 'big-unit', text: `of ${numberFormat.format(count.withPhone)} done`})),
+      h('p', {class: 'fine', text: !count.withPhone ? 'No WhatsApp numbers on the list yet.'
+        : 'Each tap opens WhatsApp with the invitation and their own link typed in. Press send there, then come back for the next one.'}),
+      pending.length ? h('details', {class: 'send-preview'}, h('summary', {text: 'See the message'}),
+        h('p', {class: 'send-message', text: inviteText(pending[0])})) : null,
+      pending.length ? h('ul', {class: 'send-list'}, shown.map(item => whatsappRow(item, false))) : null,
+      pending.length > shown.length ? h('button', {class: 'link-button', type: 'button',
+        onclick: () => { state.whatsappAll = true; renderKeepingPlace(); }}, `Show all ${numberFormat.format(pending.length)}`) : null,
+      !pending.length && count.withPhone ? h('p', {class: 'fine', text: 'Everyone with a WhatsApp number is done.'}) : null,
+      done.length ? h('details', {class: 'send-done'}, h('summary', {text: `Done (${numberFormat.format(done.length)})`}),
+        h('ul', {class: 'send-list'}, done.map(item => whatsappRow(item, true)))) : null);
+  }
+
+  function whatsappRow(invitation, again) {
+    const number = whatsappNumber(invitation.phone);
+    const sideLabel = state.side === 'all' ? SIDE_NAMES[invitation.side] : '';
+    const meta = again ? [`Opened in WhatsApp ${ago(invitation.sent.whatsapp)}`]
+      : [sideLabel ? `${sideLabel} · ` : '', h('span', {class: 'phone', text: invitation.phone})];
+    return h('li', {class: 'send-row'},
+      h('span', {class: 'grow'}, h('span', {class: 'name', text: invitation.name}), h('span', {class: 'when'}, ...meta)),
+      h('a', {class: `button button--small${again ? '' : ' button--whatsapp'}`, href: `https://wa.me/${number}?text=${encodeURIComponent(inviteText(invitation))}`,
+        target: '_blank', rel: 'noopener', onclick: () => markWhatsAppSent(invitation)}, icon('chat'), again ? 'Again' : 'Send'));
+  }
+
+  // The list re-draws a moment after the tap, so WhatsApp opens first and the next guest is on top on the way back.
+  function markWhatsAppSent(invitation) {
+    const previous = invitation.sent;
+    invitation.sent = {email: '', emailError: '', ...(previous || {}), whatsapp: new Date().toISOString()};
+    setTimeout(renderKeepingPlace, 700);
+    call('markWhatsApp', {invitation: invitation.name, phone: invitation.phone}).catch(error => {
+      invitation.sent = previous;
+      renderKeepingPlace();
+      if (error.locked) load();
+      else toast('Couldn’t note that in the sheet');
+    });
+  }
+
+  function downloadTemplate() {
+    if (!window.WeddingXlsx) { toast('The Excel maker didn’t load. Refresh and try again.'); return; }
+    saveFile(WeddingXlsx.workbook([
+      {name: 'Guests', columns: [
+        {header: 'Invitation name (as printed)', width: 34, type: 'text'}, {header: 'Side (ruzbeh / rukhshana)', width: 24, type: 'text'},
+        {header: 'Phone', width: 20, type: 'text'}, {header: 'Email', width: 32, type: 'text'}], rows: []},
+      {name: 'How to fill', columns: [{header: 'How to fill the guest list', width: 110, type: 'text'}], rows: [
+        ['One row per invitation, with the name exactly as it should appear on the card, like The Mehta Family or Meher & Rustom Irani.'],
+        ['Side: ruzbeh or rukhshana. It decides whose family wording the card shows.'],
+        ['Phone: the WhatsApp number. Indian numbers can be written as 98200 00001. Others need the country code, like +44 7700 900123.'],
+        ['Email: leave it blank if this invitation goes on WhatsApp only.'],
+        ['Then on the dashboard: Send invitations, Upload Excel or CSV.']]}
+    ]), 'Wedding-guest-list.xlsx');
+  }
+
+  const COLUMN_TESTS = {
+    email: [/e-?mail/i],
+    side: [/\bside\b|whose|bride|groom/i],
+    phone: [/phone|mobile|whats ?app|\bcell\b/i, /contact|number/i],
+    name: [/invitation|invite/i, /name|guest|family|household/i]
+  };
+
+  function guestsFromTable(rows) {
+    const headerAt = rows.slice(0, 15).findIndex(row => row.some(cell => COLUMN_TESTS.name.some(test => test.test(cell)))
+      && row.some(cell => [...COLUMN_TESTS.phone, ...COLUMN_TESTS.email].some(test => test.test(cell))));
+    const columns = {name: 0, side: 1, phone: 2, email: 3};
+    const headers = {};
+    if (headerAt !== -1) {
+      const header = rows[headerAt].map(cell => String(cell || ''));
+      const used = new Set();
+      ['email', 'side', 'phone', 'name'].forEach(field => {
+        columns[field] = -1;
+        for (const test of COLUMN_TESTS[field]) {
+          const index = header.findIndex((cell, at) => !used.has(at) && test.test(cell));
+          if (index !== -1) { columns[field] = index; used.add(index); headers[field] = header[index]; break; }
+        }
+      });
+    }
+    if (columns.name === -1) throw new Error('Couldn’t find a column of invitation names. Use the template, or call that column “Invitation name”.');
+    const cellAt = (row, field) => (columns[field] === -1 ? '' : String(row[columns[field]] == null ? '' : row[columns[field]]).replace(/\s+/g, ' ').trim());
+    const known = new Set(state.data.invitations.map(item => nameKey(item.name)));
+    const rowOfName = new Map();
+    const guests = [];
+    const problems = [];
+    rows.slice(headerAt + 1).forEach((row, index) => {
+      const rowNumber = headerAt + 2 + index;
+      const name = cellAt(row, 'name');
+      const sideText = cellAt(row, 'side');
+      const phoneText = cellAt(row, 'phone');
+      const emailText = cellAt(row, 'email');
+      if (!name) {
+        if (sideText || phoneText || emailText) problems.push({row: rowNumber, text: 'No name, skipped'});
+        return;
+      }
+      const side = sideFromText(sideText);
+      const phone = normalPhone(phoneText);
+      const email = normalEmail(emailText);
+      if (sideText && !side) problems.push({row: rowNumber, name, text: `Side “${sideText}” isn’t ruzbeh or rukhshana, left blank`});
+      if (phoneText && !phone) problems.push({row: rowNumber, name, text: `Phone “${phoneText}” looks wrong, left out`});
+      if (emailText && !email) problems.push({row: rowNumber, name, text: `Email “${emailText}” looks wrong, left out`});
+      if (rowOfName.has(nameKey(name))) problems.push({row: rowNumber, name, text: `Same name as row ${rowOfName.get(nameKey(name))}, merged`});
+      else rowOfName.set(nameKey(name), rowNumber);
+      guests.push({name, side, phone, email});
+    });
+    const names = [...new Set(guests.map(guest => nameKey(guest.name)))];
+    return {guests, headers, problems, fresh: names.filter(key => !known.has(key)).length, known: names.filter(key => known.has(key)).length,
+      freshNames: guests.filter(guest => !known.has(nameKey(guest.name))).map(guest => guest.name)};
+  }
+
+  async function openUpload(file) {
+    const dialog = $('upload-dialog');
+    state.upload = null;
+    $('upload-save').disabled = true;
+    $('upload-text').textContent = `Reading ${file.name}…`;
+    ['upload-columns', 'upload-problems', 'upload-preview'].forEach(id => { $(id).hidden = true; });
+    if (!dialog.open) dialog.showModal();
+    try {
+      if (!window.WeddingXlsx) throw new Error('The Excel reader didn’t load. Refresh and try again.');
+      const isCsv = /\.csv$/i.test(file.name) || /csv/.test(file.type);
+      const rows = isCsv ? WeddingXlsx.readCsv(await file.text()) : await WeddingXlsx.readTable(new Uint8Array(await file.arrayBuffer()));
+      const result = guestsFromTable(rows);
+      if (!result.guests.length) throw new Error('No invitations found in that file.');
+      state.upload = result;
+      $('upload-text').textContent = `${plural(result.fresh + result.known, 'invitation')} found: ${numberFormat.format(result.fresh)} new, `
+        + `${numberFormat.format(result.known)} already on your list.`;
+      const headerWords = Object.entries(result.headers).map(([field, header]) => `${{name: 'Name', side: 'Side', phone: 'Phone', email: 'Email'}[field]} from “${header}”`);
+      $('upload-columns').textContent = headerWords.length ? headerWords.join(' · ') : 'No header row found, so columns A to D are read as name, side, phone, email.';
+      $('upload-columns').hidden = false;
+      $('upload-problems').replaceChildren(...result.problems.slice(0, 8).map(problem =>
+        h('li', {}, h('b', {text: `Row ${problem.row}${problem.name ? ` · ${problem.name}` : ''}`}), ` ${problem.text}`)),
+        ...(result.problems.length > 8 ? [h('li', {text: `and ${result.problems.length - 8} more`})] : []));
+      $('upload-problems').hidden = !result.problems.length;
+      $('upload-preview').textContent = result.freshNames.length
+        ? `New: ${result.freshNames.slice(0, 5).join(', ')}${result.freshNames.length > 5 ? ` and ${result.freshNames.length - 5} more` : ''}` : '';
+      $('upload-preview').hidden = !result.freshNames.length;
+      $('upload-save').disabled = false;
+    } catch (error) {
+      $('upload-text').textContent = error.message || 'Couldn’t read that file.';
+    }
+  }
+
+  async function saveUpload() {
+    if (!state.upload) return;
+    const button = $('upload-save');
+    button.disabled = true;
+    $('upload-text').textContent = 'Adding to the sheet…';
+    try {
+      const reply = await call('importGuests', {guests: state.upload.guests});
+      $('upload-dialog').close();
+      toast(`Added ${plural(reply.added, 'invitation')}${reply.updated ? `, updated ${numberFormat.format(reply.updated)}` : ''}`);
+      state.upload = null;
+      await load();
+    } catch (error) {
+      if (error.locked) { $('upload-dialog').close(); load(); return; }
+      $('upload-text').textContent = `Couldn’t add them: ${error.message}`;
+      button.disabled = false;
+    }
   }
 
   // ---------- replies ----------
@@ -1306,6 +1754,97 @@
     render();
   }
 
+  async function logIn(event) {
+    event.preventDefault();
+    const field = $('login-password');
+    const button = $('login-submit');
+    if (!field.value) return;
+    button.disabled = true;
+    button.textContent = 'Checking…';
+    try {
+      const result = await call('login', {password: field.value});
+      field.value = '';
+      remember('key', result.key);
+      showApp();
+      render();
+      load();
+    } catch (error) {
+      const reply = error.reply || {};
+      const say = text => { $('connect-text').textContent = text; };
+      if (reply.error === 'no password') {
+        field.value = '';
+        showConnect({mode: 'link', message: 'There is no password yet. Paste the link from the Summary tab of the RSVP sheet once, and then you can make one.'});
+      } else if (reply.error === 'wrong password') {
+        say(reply.triesLeft > 3 ? 'That password isn’t right. Try again.'
+          : `That password isn’t right. ${plural(reply.triesLeft, 'try', 'tries')} left before a 15-minute pause.`);
+        field.select();
+      } else if (reply.error === 'wait') {
+        say(`Too many wrong tries. Try again after ${clockTime(reply.retryAt)}, or use the link from the sheet.`);
+      } else if (reply.error === 'busy') {
+        say('The sheet is busy. Try again in a moment.');
+      } else {
+        say(navigator.onLine ? 'Couldn’t reach the sheet. Try again in a moment.' : 'You seem to be offline.');
+      }
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Log in';
+    }
+  }
+
+  function switchConnect(mode) {
+    showConnect({mode});
+    (mode === 'link' ? $('connect-key') : $('login-password')).focus();
+  }
+
+  function logOut() {
+    const hadPassword = Boolean(state.data && state.data.hasPassword);
+    const warning = hadPassword ? 'To come back you’ll need the password.' : 'You haven’t made a password yet, so you’ll need the link from the sheet to come back.';
+    if (!confirm(`Log out of this phone? ${warning}`)) return;
+    forget('key');
+    forget('snapshot');
+    Object.assign(state, {data: null, fetchedAt: 0, signature: '', liveOk: false, exportData: null, freshKeys: new Set()});
+    showConnect(hadPassword ? {message: 'Logged out of this phone.'} : {mode: 'link', message: 'Logged out. Paste the link from the Summary tab of the RSVP sheet to come back.'});
+  }
+
+  function openPasswordDialog() {
+    $('password-form').reset();
+    $('password-error').hidden = true;
+    $('password-dialog').showModal();
+  }
+
+  async function savePassword(event) {
+    event.preventDefault();
+    const typed = $('password-new').value;
+    const problem = message => {
+      $('password-error').textContent = message;
+      $('password-error').hidden = false;
+    };
+    $('password-error').hidden = true;
+    if (typed.length < PASSWORD_MIN_LENGTH) return problem(`Use at least ${PASSWORD_MIN_LENGTH} characters.`);
+    if (typed !== $('password-again').value) return problem('The two passwords don’t match.');
+    const button = $('password-save');
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    try {
+      await call('setPassword', {password: typed});
+      $('password-form').reset();
+      $('password-dialog').close();
+      if (state.data) {
+        state.data.hasPassword = true;
+        state.signature = dataSignature(state.data);
+        if (!demo) remember('snapshot', JSON.stringify({data: state.data, fetchedAt: state.fetchedAt}));
+      }
+      render();
+      toast('Password saved. Use it to log in on any phone.');
+    } catch (error) {
+      if (error.locked) { $('password-dialog').close(); load(); return; }
+      problem(`Couldn’t save: ${error.message}`);
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Save password';
+    }
+  }
+
   function connect(event) {
     event.preventDefault();
     const pasted = $('connect-key').value.trim();
@@ -1320,6 +1859,9 @@
     const typedEndpoint = fragment.get('e') || $('connect-endpoint').value.trim();
     if (typedEndpoint) remember('endpoint', typedEndpoint);
     if (!endpoint()) { $('connect-text').textContent = 'Paste the web app URL too. It ends in /exec.'; return; }
+    $('connect-key').value = '';
+    state.view = 'overview';
+    remember('view', 'overview');
     showApp();
     render();
     load();
@@ -1330,7 +1872,10 @@
       document.body.classList.add('demo');
       $('demo-banner').hidden = false;
     }
-    takeLinkFromAddress();
+    if (takeLinkFromAddress()) {
+      state.view = 'overview';
+      remember('view', 'overview');
+    }
     document.querySelectorAll('.sides button').forEach(button => button.addEventListener('click', () => setSide(button.dataset.side)));
     document.querySelectorAll('.tabs button').forEach(button => button.addEventListener('click', () => {
       state.waitingQuery = '';
@@ -1342,8 +1887,18 @@
     $('export').addEventListener('click', openExport);
     $('export-close').addEventListener('click', () => $('export-dialog').close());
     $('export-save').addEventListener('click', saveExport);
+    $('upload-close').addEventListener('click', () => $('upload-dialog').close());
+    $('upload-cancel').addEventListener('click', () => $('upload-dialog').close());
+    $('upload-save').addEventListener('click', saveUpload);
+    $('upload-dialog').addEventListener('click', event => { if (event.target === $('upload-dialog')) $('upload-dialog').close(); });
     $('export-dialog').addEventListener('click', event => { if (event.target === $('export-dialog')) $('export-dialog').close(); });
     $('connect-form').addEventListener('submit', connect);
+    $('login-form').addEventListener('submit', logIn);
+    $('show-link-form').addEventListener('click', () => switchConnect('link'));
+    $('show-login-form').addEventListener('click', () => switchConnect('password'));
+    $('password-form').addEventListener('submit', savePassword);
+    $('password-close').addEventListener('click', () => $('password-dialog').close());
+    $('password-dialog').addEventListener('click', event => { if (event.target === $('password-dialog')) $('password-dialog').close(); });
     $('gift-form').addEventListener('submit', saveGiftForm);
     $('gift-close').addEventListener('click', () => $('gift-dialog').close());
     $('gift-delete').addEventListener('click', deleteGift);
@@ -1358,7 +1913,7 @@
     setInterval(renderUpdated, 10000);
 
     if (!demo && (!accessKey() || !endpoint())) {
-      showConnect(accessKey() ? 'Almost there. Paste the web app URL from the Apps Script deployment.' : '');
+      showConnect(endpoint() ? {} : {mode: 'link', message: accessKey() ? 'Almost there. Paste the web app URL from the Apps Script deployment.' : ''});
       return;
     }
     if (!demo) {

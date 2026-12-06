@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap">
-  <link rel="stylesheet" href="dashboard.css?v=4">
+  <link rel="stylesheet" href="dashboard.css?v=6">
 </head>
 <body>
   <div class="demo-banner" id="demo-banner" hidden>Sample data · not your guests</div>
@@ -82,8 +82,17 @@
     <div class="connect-card">
       <p class="countdown">Just for the two of you</p>
       <h1 class="couple">Ruzbeh <span class="amp">&amp;</span> Rukhshana</h1>
-      <p class="connect-text" id="connect-text">Open your private dashboard link. It is in the Summary tab of the RSVP sheet.</p>
-      <form id="connect-form" class="connect-form">
+      <p class="connect-text" id="connect-text" aria-live="polite"></p>
+      <form id="login-form" class="connect-form">
+        <input class="sr-only" type="text" name="username" autocomplete="username" value="Ruzbeh &amp; Rukhshana" tabindex="-1" aria-hidden="true" readonly>
+        <label class="field">
+          <span>Password</span>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="200" required>
+        </label>
+        <button class="button button--primary" type="submit" id="login-submit">Log in</button>
+        <button class="link-button connect-switch" type="button" id="show-link-form">First time? Use the link from the sheet</button>
+      </form>
+      <form id="connect-form" class="connect-form" hidden>
         <label class="field">
           <span>Dashboard link</span>
           <input id="connect-key" name="key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…/dashboard/#k=…" required>
@@ -93,6 +102,7 @@
           <input id="connect-endpoint" name="endpoint" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
         </label>
         <button class="button button--primary" type="submit">Open dashboard</button>
+        <button class="link-button connect-switch" type="button" id="show-login-form">I have a password</button>
       </form>
     </div>
   </section>
@@ -151,9 +161,53 @@
     </div>
   </dialog>
 
+  <dialog class="sheet" id="password-dialog" aria-labelledby="password-title">
+    <form method="dialog" id="password-form" class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="password-title">Dashboard password</h2>
+        <button class="icon-button" type="button" id="password-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <p class="export-text">Either of you can type it to open this dashboard on any phone. Use at least 8 characters. Not your names or the wedding date, and not a password you use anywhere else.</p>
+      <input class="sr-only" type="text" name="username" autocomplete="username" value="Ruzbeh &amp; Rukhshana" tabindex="-1" aria-hidden="true" readonly>
+      <label class="field">
+        <span>New password</span>
+        <input id="password-new" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="8" maxlength="200" required>
+      </label>
+      <label class="field">
+        <span>Type it again</span>
+        <input id="password-again" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="8" maxlength="200" required>
+      </label>
+      <p class="form-error" id="password-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button class="button button--primary" type="submit" id="password-save">Save password</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="sheet" id="upload-dialog" aria-labelledby="upload-title">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="upload-title">Guest list</h2>
+        <button class="icon-button" type="button" id="upload-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <p class="export-text" id="upload-text" aria-live="polite"></p>
+      <p class="upload-columns" id="upload-columns" hidden></p>
+      <ul class="send-failed" id="upload-problems" hidden></ul>
+      <p class="upload-preview" id="upload-preview" hidden></p>
+      <div class="sheet-actions">
+        <button class="button" type="button" id="upload-cancel">Cancel</button>
+        <button class="button button--primary" type="button" id="upload-save" disabled>Add to the sheet</button>
+      </div>
+    </div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="xlsx.js?v=1"></script>
-  <script src="dashboard.js?v=5"></script>
+  <script src="xlsx.js?v=2"></script>
+  <script src="dashboard.js?v=7"></script>
 </body>
 </html>

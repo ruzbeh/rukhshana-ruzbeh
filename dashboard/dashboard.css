@@ -555,6 +555,14 @@ main { outline: none; }
 .connect-card .couple { font-size: 40px; }
 .connect-text { margin: 14px 0 22px; color: var(--muted); }
 .connect-form { display: grid; gap: 14px; text-align: left; }
+.connect-switch { justify-self: center; padding-top: 2px; text-align: center; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.password-text { margin: 0 0 14px; font-size: 14.5px; }
+
+.account-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 10px; padding: 2px 0 10px; color: var(--faint); }
+.account-row .link-button { color: var(--muted); font-weight: 500; }
 
 .field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .field small { font-weight: 400; color: var(--faint); }
@@ -676,6 +684,36 @@ main { outline: none; }
 .event-meta:empty { display: none; }
 
 .mini-row .event-mark { margin-top: 0; box-shadow: none; }
+.event--sent .event-mark, .event-mark.event--sent { background: var(--ruzbeh); }
+
+/* ---------- sending the invitations ---------- */
+
+.back-link { margin: -6px 0 0; padding: 0; color: var(--muted); }
+.send-view .big-number { font-size: 46px; }
+.send-view .big { margin-top: 4px; }
+.send-lead { margin: 6px 0 0; font-size: 15px; }
+.send-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.send-problem { color: var(--declined) !important; }
+.send-progress { margin: 10px 0 0; font-weight: 600; }
+.send-failed { display: grid; gap: 4px; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--declined) 9%, var(--card)); list-style: none; font-size: 13.5px; }
+.send-failed b { font-weight: 600; }
+.send-test { display: flex; gap: 8px; margin-top: 10px; }
+.send-test input { flex: 1; min-width: 0; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font-size: 16px; }
+.send-test input:focus { border-color: var(--gold); outline: none; }
+.send-preview, .send-done { margin-top: 10px; font-size: 14px; }
+.send-preview summary, .send-done summary { color: var(--gold); font-weight: 600; cursor: pointer; }
+.send-message { margin: 8px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--raised); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.send-list { margin: 6px 0 0; padding: 0; list-style: none; }
+.send-list li + li { border-top: 1px solid var(--line); }
+.send-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+.send-row .grow { flex: 1; min-width: 0; }
+.send-row .name { display: block; overflow: hidden; font: 600 17px/1.2 var(--display); text-overflow: ellipsis; white-space: nowrap; }
+.send-row .when { color: var(--faint); font-size: 12.5px; }
+.send-row .phone { white-space: nowrap; }
+.send-row .button { flex: none; }
+.send-note { margin: 2px 4px 0; }
+.upload-columns { margin: 0; color: var(--faint); font-size: 13px; }
+.upload-preview { margin: 0; font-size: 14px; }
 .label .live-dot { margin-right: 2px; }
 
 .export-text { margin: 0; color: var(--muted); font-size: 14.5px; }
