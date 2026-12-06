@@ -117,8 +117,19 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 .cover-card .env-name.is-long{font-size:calc(4.6 * var(--w));line-height:1.05;text-wrap:balance}
 .cover-card .envelope.has-many-invitees~* .env-name,.cover-card:has(.has-many-invitees) .env-name{font-size:calc(4.2 * var(--w))}
 
-.cover-card .tap-hint{position:absolute;left:0;right:0;top:calc(100% + 10px);z-index:2;margin:0;font:italic 500 15px/1.2 var(--serif);letter-spacing:.03em;text-transform:none;color:var(--ink)}
-.cover-card .seal-pointer{display:inline;font-size:inherit;color:inherit}
+.cover-card .tap-hint{position:absolute;left:0;right:0;top:calc(100% + 12px);z-index:2;margin:0;display:flex;justify-content:center;animation:none;opacity:1;font:600 17px/1.15 var(--serif);letter-spacing:.03em;text-transform:none;color:var(--ink)}
+.cover-card .tap-hint.is-hidden{opacity:0}
+.cover-card .seal-pointer{display:inline-flex;align-items:center;gap:8px;padding:10px 21px 10px 16px;border:1.5px solid rgba(255,244,230,.7);border-radius:999px;background:var(--ink);font:inherit;color:#fff8ef;animation:tap-hint-ring 2.2s ease-out infinite}
+.seal-pointer-arrow{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;animation:tap-hint-nudge 1.1s ease-in-out infinite}
+@keyframes tap-hint-ring{0%{box-shadow:0 4px 14px rgba(120,30,50,.28),0 0 0 0 rgba(155,27,63,.42)}70%,100%{box-shadow:0 4px 14px rgba(120,30,50,.28),0 0 0 12px rgba(155,27,63,0)}}
+@keyframes tap-hint-nudge{0%,100%{transform:translateY(1.5px)}50%{transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.cover-card .seal-pointer,.seal-pointer-arrow{animation:none}}
+/* bluebird-art.css loads later, so these carry the .page-nav prefix to outrank its .turn-cue rules. */
+.page-nav .turn-cue:not(.turn-cue--back){height:38px;padding:0 16px 0 20px;border:1.5px solid rgba(255,244,230,.7);background:var(--ink);color:#fff8ef;font-size:16px;animation:tap-hint-ring 2.2s ease-out infinite}
+.page-nav .turn-cue:not(.turn-cue--back):disabled{border:1px solid rgba(155,27,63,.35);background:rgba(255,250,244,.92);color:var(--ink);animation:none}
+.page-nav .turn-cue.turn-cue--back{height:38px;font-size:15px}
+.page-nav .page-count{font-size:14px;color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.page-nav .turn-cue:not(.turn-cue--back){animation:none}}
 
 /* ---------- printed pages ---------- */
 .print-page,.stage-veil{background:var(--card-paper);background-image:none}
@@ -151,7 +162,22 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 .print-name--groom{margin-top:calc(.45 * var(--w))!important}
 .print-parents{margin-top:calc(6.76 * var(--w))!important;font:600 calc(4.1 * var(--w))/1.2 var(--serif);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;transform:translateX(calc(-1.8 * var(--w)))}
 .print-parent-label,.print-parent-names{display:inline;font:inherit;letter-spacing:inherit;margin:0}
-.print-invitation--groom .print-parents{font-size:calc(2.8 * var(--w))}
+/* Below 84% of the card's height the bottom-right spray reaches in to 69% of its width, so the parents' names take their
+   own line and the column sits higher whenever a guest name is shown (checked at 115% phone text). The .leaf prefix
+   outranks bluebird-art.css's is-long rules, which load later. */
+.print-invitation .print-parents{display:flex;flex-direction:column;align-items:center;gap:calc(.2 * var(--w));font-size:calc(3.4 * var(--w))}
+.print-invitation .print-parent-label{display:block;font:italic 500 calc(4 * var(--w))/1.2 var(--serif);letter-spacing:0;text-transform:none}
+.print-invitation .print-parent-names{display:block}
+.leaf .print-invitation{padding-top:calc(38.6 * var(--w))}
+.leaf .print-invitation .print-intro{line-height:1.4!important}
+.leaf .print-invitation:has(#p-guest.is-named){padding-top:calc(35.6 * var(--w))}
+.leaf .print-invitation:has(#p-guest.is-named) .print-name{--name-scale:.72}
+.leaf .print-invitation:has(#p-guest.is-long){padding-top:calc(35.4 * var(--w))}
+.leaf .print-invitation:has(#p-guest.is-long) .print-name{--name-scale:.64}
+.leaf .print-invitation:has(#p-guest.is-long) .print-intro{line-height:1.32!important}
+.leaf .print-invitation:has(#p-guest span:nth-child(3)){padding-top:calc(35.4 * var(--w))}
+.leaf .print-invitation:has(#p-guest span:nth-child(3)) .print-name{--name-scale:.58}
+.leaf .print-invitation:has(#p-guest) .print-parents.print-parents{margin-top:calc(3.2 * var(--w))!important}
 .print-invitation:has(#p-guest.is-named){padding-top:calc(38.5 * var(--w))}
 .print-invitation:has(#p-guest.is-named) .print-name{--name-scale:.86}
 .print-invitation:has(#p-guest span:nth-child(3)) .print-name{--name-scale:.64}

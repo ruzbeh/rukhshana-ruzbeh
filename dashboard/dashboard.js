@@ -5,6 +5,8 @@
 
   const WEDDING_DAY = '2027-02-26';
   const WEDDING_LABEL = 'Friday 26 February 2027';
+  const WEDDING_WHEN = 'Friday, 26 February 2027 · 6 PM';
+  const WEDDING_VENUE = 'Albless Baug, Charni Road East, Mumbai';
   const STORE = 'wedding-dashboard:';
   const LIVE_EVERY_MS = 30 * 1000;
   const SIDE_LABELS = {all: 'Everyone', ruzbeh: 'Ruzbeh’s side', rukhshana: 'Rukhshana’s side', unassigned: 'No side set'};
@@ -1201,8 +1203,22 @@
   }
 
   function inviteText(invitation) {
-    return `Dear ${invitation.name.replace(/^the\s+/i, '')},\n\nWith great joy, we invite you to celebrate our wedding on ${WEDDING_LABEL}.\n\n`
-      + `Open your invitation here (turn your sound on, the card has music):\n${invitation.link}\n\nWith love,\n${coupleFor(invitation.side)}`;
+    const couple = coupleFor(invitation.side);
+    return [
+      `Dear ${invitation.name.replace(/^the\s+/i, '')},`,
+      '',
+      'With joy in our hearts, we invite you to our wedding 💐',
+      '',
+      `*${couple}*`,
+      `🗓️ *${WEDDING_WHEN}*`,
+      `📍 ${WEDDING_VENUE}`,
+      '',
+      'Your invitation is ready. Tap the link to open it (sound on, it has music 🎶) and let us know if you can join us 💌',
+      invitation.link,
+      '',
+      'With love,',
+      couple
+    ].join('\n');
   }
 
   function sendCounts(list) {

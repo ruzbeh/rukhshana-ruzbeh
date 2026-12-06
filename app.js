@@ -334,13 +334,16 @@
     guideActor.style.opacity = String(clamp((0.42 - progress) / 0.13, 0, 1));
     guideActor.hidden = progress >= 0.42;
   }
+  const PEEK_REACH = {3: 0.12};   // page 3's bird sits on the ses rim, inside a full-size lift
   function schedulePageHint(delay = 1000) {
     clearTimeout(pageHintTimer);
-    if (!host || pageGuideLearned || reducedMotion.matches || state !== 'deck' || currentPage === pageCount || document.hidden) return;
+    if (reducedMotion.matches || state !== 'deck' || currentPage === pageCount || document.hidden) return;
     pageHintTimer = setTimeout(() => {
-      if (state !== 'deck' || pageGuideLearned || document.hidden || currentPage === pageCount) return;
+      if (state !== 'deck' || document.hidden || currentPage === pageCount) return;
       if (turning || turn.pointerId !== null) { schedulePageHint(3000); return; }
+      if (window.deckBird && window.deckBird.busy) { schedulePageHint(1200); return; }
       const index = currentPage - 1;
+      const reach = PEEK_REACH[currentPage] || 0.23;
       const lift = book.clientHeight * 0.34;
       const started = performance.now();
       pageHint = {index, raf: 0};
@@ -351,12 +354,12 @@
         if (!pageHint || pageHint.index !== index) return;
         const elapsed = now - started;
         const progress = elapsed < 350 ? 0
-          : elapsed < 1550 ? 0.23 * easeInOutCubic((elapsed - 350) / 1200)
-          : elapsed < 2550 ? 0.23
-          : 0.23 * (1 - easeInOutCubic(clamp((elapsed - 2550) / 1000, 0, 1)));
+          : elapsed < 1550 ? reach * easeInOutCubic((elapsed - 350) / 1200)
+          : elapsed < 2550 ? reach
+          : reach * (1 - easeInOutCubic(clamp((elapsed - 2550) / 1000, 0, 1)));
         paintCurl(index, progress, lift);
         if (elapsed < 3550) pageHint.raf = requestAnimationFrame(frame);
-        else { cancelPageHint(); schedulePageHint(4200); }
+        else { cancelPageHint(); schedulePageHint(pageGuideLearned ? 7000 : 4200); }
       };
       pageHint.raf = requestAnimationFrame(frame);
     }, delay);
@@ -1392,6 +1395,7 @@
     const from = currentPage;
     if (state === 'deck' && from !== n && options.animate !== false) pageGuideLearned = true;
     setActivePage(n);
+    if (state === 'deck') schedulePageHint(1800);
     if (!animate || from === n) {
       flights.forEach(flight => cancelAnimationFrame(flight.raf));
       flights.clear();
@@ -1502,7 +1506,7 @@
     const distance = Math.abs(target - turn.t);
     if (complete) pageGuideLearned = true;
     flipLeaf(turn.index, turn.t, target, turn.lift, 260 + 420 * distance, easeOutCubic).then(() => {
-      if (!complete) schedulePageHint(5000);
+      schedulePageHint(complete ? 1800 : 5000);
     });
     if (complete) setActivePage(currentPage + (turn.forward ? 1 : -1));
   };

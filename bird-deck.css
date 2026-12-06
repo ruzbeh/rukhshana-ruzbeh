@@ -1,11 +1,12 @@
 /* One bird above the whole card (bird-deck.js). The per-page birds, and page 3's own CSS visit, give way to it. */
-.deck-bird{position:absolute;left:0;top:0;width:29.5%;aspect-ratio:121/98;z-index:30;pointer-events:none;opacity:0;will-change:transform}
+.deck-bird{position:absolute;left:0;top:0;width:24.5%;aspect-ratio:121/98;z-index:30;pointer-events:none;opacity:0;will-change:transform}
 .deck-bird-body{position:absolute;inset:0;transform-origin:54.77% 67.26%}
 .deck-bird-body>img{position:absolute;left:0;top:-25%;width:100%;height:125%;opacity:1}
 .deck-bird-body>.bird-flight{opacity:0;animation:bird-wingbeat .24s steps(4,jump-none) infinite}
 .deck-bird-body>.bird-land{opacity:0}
-/* the flower from page 3's top-left vine, held at the bill (make_vine_pluck_left.py: vine-pluck-left.json "carried") */
-.deck-bird-body>.deck-bird-bloom{left:67.114%;top:2.304%;width:14.643%;height:auto;opacity:0;transform-origin:14.9% 42.9%;transform:scale(1.7)}
+/* the bloom from page 3's top-right vine (vine-pluck.json "bloom", 6.19% of the card wide), its grip (70%, 42%) on the
+   flight bill (69.3%, 10.4%), mirrored so that it reads the right way round while the bird faces left to take it */
+.deck-bird-body>.deck-bird-bloom{left:51.614%;top:-4.2%;width:25.265%;height:auto;opacity:0;transform-origin:70% 42%;transform:scale(-1,1)}
 .page-bird--1,.page-bird--2,#rsvp>.page-bird--4{display:none!important}
 .print-families .page-bird--3,.print-families .fall-flower,.print-families .fall-shade,.print-families .vine-gap{display:none!important}
 /* page 3: paper over the painted flower, the larger flower hung in its place (BLOOM_SCALE about where its stem holds it,
@@ -14,4 +15,6 @@
 .vine-bloom-left{position:absolute;z-index:1;left:10.638%;top:9.381%;width:4.32%;pointer-events:none;transform-origin:19.4% 25.7%;transform:scale(1.7)}
 .vine-bloom-left>img{display:block;width:100%;height:auto;transform:scaleX(-1)}
 .print-families--groom .vine-gap-left--bride,.print-families:not(.print-families--groom) .vine-gap-left--groom{display:none}
+.vine-gap-right{position:absolute;z-index:1;left:77.24%;top:6.148%;width:7.35%;height:auto;pointer-events:none;opacity:0}
+.print-families--groom .vine-gap-right--bride,.print-families:not(.print-families--groom) .vine-gap-right--groom{display:none}
 .deck-petal{position:absolute;z-index:2;height:auto;pointer-events:none;opacity:0;translate:-50% -50%}
