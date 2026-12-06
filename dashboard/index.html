@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap">
-  <link rel="stylesheet" href="dashboard.css?v=3">
+  <link rel="stylesheet" href="dashboard.css?v=4">
 </head>
 <body>
   <div class="demo-banner" id="demo-banner" hidden>Sample data · not your guests</div>
@@ -32,7 +32,12 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.8h-4.8"/></svg>
         </button>
       </div>
-      <p class="updated" id="updated" aria-live="polite"></p>
+      <div class="status-row">
+        <p class="updated" id="updated" aria-live="polite"></p>
+        <button class="pill-button" id="export" type="button" aria-label="Download everything as Excel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19.5h14"/></svg>Excel
+        </button>
+      </div>
     </header>
 
     <div class="sides-bar">
@@ -49,6 +54,10 @@
       <button type="button" data-view="overview">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 11h7v9h-7zM4 15h7v5H4zM13 4h7v5h-7z"/></svg>
         <span>Overview</span>
+      </button>
+      <button type="button" data-view="live">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3.5l2.5-6 4 12 2.5-6H21"/></svg>
+        <span>Live</span><b class="badge" id="badge-live" hidden></b>
       </button>
       <button type="button" data-view="waiting">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
@@ -125,8 +134,26 @@
   </dialog>
   <datalist id="gift-names"></datalist>
 
+  <dialog class="sheet" id="export-dialog" aria-labelledby="export-title">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="export-title">Excel file</h2>
+        <button class="icon-button" type="button" id="export-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <p class="export-text" id="export-text" aria-live="polite"></p>
+      <ul class="export-tabs" id="export-tabs" hidden></ul>
+      <div class="sheet-actions">
+        <a class="button" id="export-sheet" target="_blank" rel="noopener" hidden>Google Sheet</a>
+        <button class="button button--primary" type="button" id="export-save" disabled>Save the file</button>
+      </div>
+    </div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="dashboard.js?v=4"></script>
+  <script src="xlsx.js?v=1"></script>
+  <script src="dashboard.js?v=5"></script>
 </body>
 </html>

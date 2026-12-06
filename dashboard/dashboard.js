@@ -6,12 +6,15 @@
   const WEDDING_DAY = '2027-02-26';
   const WEDDING_LABEL = 'Friday 26 February 2027';
   const STORE = 'wedding-dashboard:';
-  const STALE_AFTER_MS = 60 * 1000;
+  const LIVE_EVERY_MS = 30 * 1000;
   const SIDE_LABELS = {all: 'Everyone', ruzbeh: 'Ruzbeh’s side', rukhshana: 'Rukhshana’s side', unassigned: 'No side set'};
   const SIGNATURE_BY_SIDE = {ruzbeh: 'Ruzbeh & Rukhshana', rukhshana: 'Rukhshana & Ruzbeh', unassigned: 'Ruzbeh & Rukhshana'};
-  const VIEWS = ['overview', 'waiting', 'opened', 'replies', 'gifts'];
+  const VIEWS = ['overview', 'live', 'waiting', 'opened', 'replies', 'gifts'];
   const PAGE_NAMES = ['Invitation', 'Details', 'Blessings', 'RSVP'];
   const FILM_WORDS = {watched: 'Watched the film', skipped: 'Skipped the film', started: 'Started the film', '': 'Film not played'};
+  const OPEN_KINDS = ['opened', 'envelope', 'film', 'pages', 'calendar', 'map'];
+  const REPLY_KINDS = ['reply', 'changed'];
+  const SIDE_NAMES = {ruzbeh: 'Ruzbeh', rukhshana: 'Rukhshana', unassigned: ''};
 
   const $ = id => document.getElementById(id);
   const demo = new URLSearchParams(location.search).has('demo');
@@ -21,11 +24,20 @@
     data: null,
     fetchedAt: 0,
     loading: false,
+    quietLoading: false,
+    liveOk: false,
+    signature: '',
+    renderPending: false,
+    freshKeys: new Set(),
+    liveSeenAtOnEnter: '',
+    exportData: null,
     side: stored('side') || 'all',
     view: VIEWS.includes(stored('view')) ? stored('view') : 'overview',
     replyFilter: 'all',
     giftFilter: 'open',
     openedFilter: 'all',
+    liveFilter: 'all',
+    liveQuery: '',
     waitingQuery: '',
     replyQuery: '',
     openedQuery: ''
@@ -119,23 +131,40 @@
     throw new Error('Unknown action');
   }
 
-  async function load() {
+  const dataSignature = data => JSON.stringify({...data, generatedAt: ''});
+  const eventKey = event => [event.at, event.kind, event.visit || '', event.name].join('|');
+  const newestActivityAt = data => (data && data.activity && data.activity[0] ? data.activity[0].at : '');
+
+  // A quiet load is the 30-second live poll: no spinner, no error toasts, and no re-render unless something changed.
+  async function load({quiet = false} = {}) {
     if (state.loading) return;
     state.loading = true;
-    document.body.classList.add('is-refreshing');
+    state.quietLoading = quiet;
+    if (!quiet) document.body.classList.add('is-refreshing');
     try {
       const data = await call('dashboard');
-      state.data = data;
+      const signature = dataSignature(data);
       state.fetchedAt = Date.now();
-      if (!demo) remember('snapshot', JSON.stringify({data, fetchedAt: state.fetchedAt}));
-      showApp();
-      render();
+      state.liveOk = true;
+      if (!quiet || signature !== state.signature) {
+        noteFreshActivity(state.data, data, quiet);
+        state.data = data;
+        state.signature = signature;
+        if (!stored('liveSeenAt')) remember('liveSeenAt', newestActivityAt(data) || new Date(0).toISOString());
+        if (state.view === 'live') remember('liveSeenAt', newestActivityAt(data) || stored('liveSeenAt'));
+        if (!demo) remember('snapshot', JSON.stringify({data, fetchedAt: state.fetchedAt}));
+        showApp();
+        renderKeepingPlace();
+      }
     } catch (error) {
+      state.liveOk = false;
       if (error.locked) {
         forget('key');
         forget('snapshot');
         state.data = null;
         showConnect('This link no longer opens the dashboard. Open the newest link from the Summary tab of the RSVP sheet.');
+      } else if (quiet) {
+        renderChrome();
       } else if (state.data) {
         toast('Couldn’t reach the sheet. Showing your last update.');
       } else {
@@ -144,9 +173,46 @@
       }
     } finally {
       state.loading = false;
+      state.quietLoading = false;
       document.body.classList.remove('is-refreshing');
       renderUpdated();
     }
+  }
+
+  function noteFreshActivity(before, after, announce) {
+    if (!before || !Array.isArray(before.activity) || !Array.isArray(after.activity)) return;
+    const known = new Set(before.activity.map(eventKey));
+    const fresh = after.activity.filter(event => !known.has(eventKey(event)));
+    state.freshKeys = new Set(fresh.map(eventKey));
+    if (!announce || !fresh.length) return;
+    const newest = fresh[0];
+    toast(fresh.length === 1 ? `${linkTitle(newest.name)}: ${eventWhat(newest)}`
+      : `${plural(fresh.length, 'new update')} · latest ${linkTitle(newest.name)}`);
+  }
+
+  // Re-rendering replaces the view, which would steal focus from a search box mid-typing; wait for the next tick instead.
+  function renderKeepingPlace() {
+    const typing = document.activeElement && document.activeElement.matches('#main input');
+    if (typing) {
+      state.renderPending = true;
+      renderChrome();
+      return;
+    }
+    state.renderPending = false;
+    const scrolled = window.scrollY;
+    render();
+    window.scrollTo({top: scrolled});
+  }
+
+  function pollLive() {
+    if (document.visibilityState !== 'visible' || !state.data || state.loading) return;
+    if (state.renderPending) renderKeepingPlace();
+    if (!navigator.onLine) {
+      state.liveOk = false;
+      renderUpdated();
+      return;
+    }
+    load({quiet: true});
   }
 
   // ---------- small helpers ----------
@@ -172,7 +238,9 @@
     share: '<path d="M12 14.5V4m0 0L8.5 7.5M12 4l3.5 3.5"/><path d="M6 11v8.5h12V11"/>',
     chat: '<path d="M5 19l1.1-3.3A7.5 7.5 0 1 1 9 18.4z"/>',
     check: '<path d="m5.5 12.5 4 4 9-9"/>',
-    plus: '<path d="M12 5.5v13M5.5 12h13"/>'
+    plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+    download: '<path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19.5h14"/>',
+    sheet: '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M4.5 9.5h15M4.5 14.5h15M10 4.5v15"/>'
   };
 
   function icon(name) {
@@ -255,6 +323,7 @@
   const gifts = () => state.data.gifts.filter(inSide);
   const waitingInvitations = () => invitations().filter(item => !item.replied);
   const openedElsewhere = () => (state.data.seenElsewhere || []).filter(inSide);
+  const activity = () => (state.data.activity || []).filter(inSide);
   const linkTitle = name => name || 'Link without a name';
 
   function openedRows() {
@@ -308,9 +377,15 @@
   }
 
   function renderUpdated() {
-    if (!state.fetchedAt) { $('updated').textContent = state.loading ? 'Opening the sheet…' : ''; return; }
+    const line = $('updated');
+    if (!state.fetchedAt) { line.textContent = state.loading ? 'Opening the sheet…' : ''; return; }
     const when = ago(new Date(state.fetchedAt).toISOString());
-    $('updated').textContent = state.loading ? 'Updating…' : `Updated ${when}`;
+    const live = state.liveOk && document.visibilityState === 'visible' && Date.now() - state.fetchedAt < LIVE_EVERY_MS * 2.5;
+    const status = state.loading && !state.quietLoading ? 'Updating…' : `updated ${when}`;
+    line.replaceChildren(
+      h('span', {class: `live-dot${live ? ' is-live' : ''}`, 'aria-hidden': 'true'}),
+      h('b', {class: 'live-word', text: live ? 'Live' : navigator.onLine ? 'Paused' : 'Offline'}),
+      ` · ${status}`);
   }
 
   function renderChrome() {
@@ -328,6 +403,9 @@
     $('badge-waiting').textContent = waiting > 99 ? '99+' : waiting;
     $('badge-gifts').hidden = !toThank;
     $('badge-gifts').textContent = toThank;
+    const unseen = state.data && state.view !== 'live' ? activity().filter(event => event.at > stored('liveSeenAt')).length : 0;
+    $('badge-live').hidden = !unseen;
+    $('badge-live').textContent = unseen > 99 ? '99+' : unseen;
     renderUpdated();
   }
 
@@ -338,7 +416,7 @@
       $('main').replaceChildren(h('div', {class: 'view'}, h('div', {class: 'skeleton'}), h('div', {class: 'skeleton'})));
       return;
     }
-    const views = {overview: renderOverview, waiting: renderWaiting, opened: renderOpened, replies: renderReplies, gifts: renderGifts};
+    const views = {overview: renderOverview, live: renderLive, waiting: renderWaiting, opened: renderOpened, replies: renderReplies, gifts: renderGifts};
     const view = views[state.view]();
     if (state.view !== lastRenderedView) view.classList.add('is-entering');
     lastRenderedView = state.view;
@@ -356,6 +434,11 @@
   }
 
   function go(view) {
+    if (view === 'live' && state.view !== 'live') {
+      state.liveSeenAtOnEnter = stored('liveSeenAt');
+      state.freshKeys = new Set();
+      if (state.data) remember('liveSeenAt', newestActivityAt(state.data) || stored('liveSeenAt'));
+    }
     state.view = view;
     remember('view', view);
     render();
@@ -372,13 +455,15 @@
         h('p', {class: 'empty-title', text: state.side === 'all' ? 'No invitations yet' : `Nothing on ${SIDE_LABELS[state.side]} yet`}),
         h('p', {text: 'Add one row per invitation to the Invites tab of the sheet. Replies show up here as they arrive.'})));
     }
+    const hasActivity = Array.isArray(state.data.activity);
     return h('div', {class: 'view'},
       heroCard(sum, list),
+      hasActivity ? liveCard() : null,
       landingCard(list),
       catererCard(sum),
       state.side === 'all' ? familyCard() : null,
       latestCard(),
-      latestOpensCard(),
+      hasActivity ? null : latestOpensCard(),
       attentionCard());
   }
 
@@ -719,6 +804,287 @@
     return view;
   }
 
+  // ---------- live ----------
+
+  const LIVE_FILTERS = {
+    all: {label: 'Everything', test: () => true},
+    opens: {label: 'Opens', test: event => OPEN_KINDS.includes(event.kind)},
+    replies: {label: 'Replies', test: event => REPLY_KINDS.includes(event.kind)}
+  };
+
+  function listText(words) {
+    if (words.length < 2) return words.join('');
+    return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+  }
+
+  function eventWhat(event) {
+    const coming = `coming, ${plural(event.partySize || 0, 'guest')}`;
+    switch (event.kind) {
+      case 'opened': return event.visitNumber > 1 ? `Opened the card again (visit ${event.visitNumber})` : 'Opened the card';
+      case 'envelope': return 'Opened the envelope';
+      case 'film': return {watched: 'Watched the whole film', skipped: 'Skipped the film', started: 'Started the film'}[event.film] || 'Played the film';
+      case 'pages': {
+        const names = (event.pages || []).map(page => PAGE_NAMES[page - 1]).filter(Boolean);
+        return names.length > 1 ? `Saw the ${listText(names)} pages` : `Saw the ${names[0] || 'next'} page`;
+      }
+      case 'calendar': return 'Added the date to their calendar';
+      case 'map': return 'Opened the map';
+      case 'reply': return event.attending ? `Replied: ${coming}` : 'Replied: can’t come';
+      case 'changed': return event.attending ? `Changed reply: ${coming}` : 'Changed reply: can’t come';
+      default: return String(event.kind || '');
+    }
+  }
+
+  function eventDetail(event) {
+    if (!REPLY_KINDS.includes(event.kind)) return '';
+    return [event.givenName ? `as ${event.givenName}` : '', event.guests, event.note ? `“${event.note}”` : ''].filter(Boolean).join(' · ');
+  }
+
+  function eventTone(event) {
+    if (REPLY_KINDS.includes(event.kind)) return event.attending ? 'yes' : 'no';
+    return event.kind === 'opened' ? 'open' : 'step';
+  }
+
+  function clockTime(iso) {
+    const date = new Date(iso);
+    return isNaN(date) ? '' : date.toLocaleTimeString('en-IN', {hour: 'numeric', minute: '2-digit'});
+  }
+
+  function dayLabel(iso) {
+    const date = new Date(iso);
+    if (isNaN(date)) return '';
+    const startOf = value => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+    const days = Math.round((startOf(new Date()) - startOf(date)) / 86400000);
+    if (days === 0) return 'Today';
+    if (days === 1) return 'Yesterday';
+    const sameYear = date.getFullYear() === new Date().getFullYear();
+    return date.toLocaleDateString('en-IN', {weekday: 'short', day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric'});
+  }
+
+  const isFresh = event => state.freshKeys.has(eventKey(event))
+    || Boolean(state.liveSeenAtOnEnter && event.at > state.liveSeenAtOnEnter);
+
+  function eventItem(event, fresh, continued) {
+    const detail = eventDetail(event);
+    return h('li', {class: `event event--${eventTone(event)}${fresh ? ' is-new' : ''}${continued ? ' is-continued' : ''}`},
+      h('time', {class: 'event-time', datetime: event.at, text: clockTime(event.at)}),
+      h('span', {class: 'event-mark', 'aria-hidden': 'true'}),
+      h('div', {class: 'event-body'},
+        h('p', {class: 'event-name', text: linkTitle(event.name)}),
+        h('p', {class: 'event-what', text: eventWhat(event)}),
+        detail ? h('p', {class: 'event-detail', text: detail}) : null,
+        h('p', {class: 'event-meta'},
+          !continued && state.side === 'all' && event.side !== 'unassigned' ? sideTag(event.side) : null,
+          !continued && event.device ? h('span', {text: event.device}) : null,
+          fresh && !continued ? h('span', {class: 'chip chip--alert', text: 'New'}) : null)));
+  }
+
+  function liveCard() {
+    const latestPerPerson = new Map();
+    activity().forEach(event => { if (!latestPerPerson.has(nameKey(event.name))) latestPerPerson.set(nameKey(event.name), event); });
+    const events = [...latestPerPerson.values()].slice(0, 5);
+    const seeAll = h('button', {class: 'link-button', type: 'button', onclick: () => go('live')}, 'Everything, live', icon('chevron'));
+    return h('section', {class: 'card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label'}, h('span', {class: 'live-dot is-live', 'aria-hidden': 'true'}), ' Live activity')),
+      events.length ? h('ul', {class: 'mini-list'}, events.map(event => h('li', {},
+        h('button', {class: 'mini-row', type: 'button', onclick: () => { state.liveQuery = event.name; go('live'); }},
+          h('span', {class: `event-mark event--${eventTone(event)}`, 'aria-hidden': 'true'}),
+          h('span', {class: 'grow'},
+            h('span', {class: 'name', text: linkTitle(event.name)}),
+            h('span', {class: 'when', text: `${eventWhat(event)} · ${ago(event.at)}`})))))) :
+        h('p', {class: 'fine', text: 'Opens and replies show up here within half a minute of happening.'}),
+      seeAll);
+  }
+
+  let liveList = null;
+  function renderLiveList() {
+    if (!liveList || !liveList.isConnected) return;
+    const all = activity();
+    const events = all.filter(LIVE_FILTERS[state.liveFilter].test)
+      .filter(event => matches(state.liveQuery, event.name, event.givenName || ''));
+    if (!events.length) {
+      liveList.replaceChildren(h('div', {class: 'empty'},
+        h('p', {class: 'empty-title', text: all.length ? 'No match' : 'Nothing yet'}),
+        h('p', {text: all.length ? 'Try another filter or name.' : 'The moment a guest opens their card or replies, it shows up here.'})));
+      return;
+    }
+    const days = [];
+    events.forEach(event => {
+      const label = dayLabel(event.at);
+      if (!days.length || days[days.length - 1].label !== label) days.push({label, events: []});
+      days[days.length - 1].events.push(event);
+    });
+    liveList.replaceChildren(...days.map(day => h('section', {class: 'day'},
+      h('h3', {class: 'day-label', text: day.label}),
+      h('ol', {class: 'events'}, day.events.map((event, index) => {
+        const previous = day.events[index - 1];
+        const continued = Boolean(previous) && nameKey(previous.name) === nameKey(event.name) && (previous.visit || '') === (event.visit || '');
+        return eventItem(event, isFresh(event), continued);
+      })))));
+  }
+
+  function renderLive() {
+    const all = activity();
+    const total = state.data.activityTotal || all.length;
+    liveList = h('div', {class: 'timeline', 'aria-live': 'polite'});
+    const filters = h('div', {class: 'filters', role: 'group', 'aria-label': 'Show'}, Object.keys(LIVE_FILTERS).map(name => h('button', {
+      class: 'filter', type: 'button', 'aria-pressed': String(state.liveFilter === name),
+      onclick: event => {
+        state.liveFilter = name;
+        event.currentTarget.parentNode.querySelectorAll('.filter').forEach(button => button.setAttribute('aria-pressed', String(button === event.currentTarget)));
+        renderLiveList();
+      }
+    }, LIVE_FILTERS[name].label, h('b', {text: numberFormat.format(all.filter(LIVE_FILTERS[name].test).length)}))));
+    const view = h('div', {class: 'view'},
+      h('div', {class: 'view-head'},
+        h('h2', {class: 'view-title', text: 'Live'}),
+        h('p', {class: 'view-text', text: 'Every open, every page and every reply, newest first. This screen updates itself every 30 seconds while it is open.'})),
+      h('div', {class: 'export-strip'},
+        h('button', {class: 'button button--primary button--small', type: 'button', onclick: openExport}, icon('download'), 'Download Excel'),
+        state.data.sheetUrl ? h('a', {class: 'button button--small', href: state.data.sheetUrl, target: '_blank', rel: 'noopener'}, icon('sheet'), 'Open the Google Sheet') : null),
+      h('div', {class: 'tools'},
+        searchBox(state.liveQuery, 'Search names', value => { state.liveQuery = value; renderLiveList(); }),
+        filters),
+      liveList,
+      total > all.length && state.side === 'all' ? h('p', {class: 'fine', text: `Showing the latest ${numberFormat.format(all.length)} of ${numberFormat.format(total)}. The Excel file has every one.`}) : null);
+    queueMicrotask(renderLiveList);
+    return view;
+  }
+
+  // ---------- Excel ----------
+
+  const yes = flag => (flag ? 'Yes' : '');
+  const sideName = side => SIDE_NAMES[side] || '';
+  const pagesText = pages => (pages || []).map(page => PAGE_NAMES[page - 1] || `Page ${page}`).join(', ');
+
+  function excelSheets(data) {
+    const replyByName = new Map();
+    (data.replies || []).forEach(reply => {
+      const key = nameKey(reply.invitation || reply.name);
+      if (!replyByName.has(key)) replyByName.set(key, reply);
+    });
+    const guestRow = (name, side, phone, onList, seen, remindedAt, link) => {
+      const reply = replyByName.get(nameKey(name));
+      return [linkTitle(name), sideName(side), phone || '', onList ? 'Yes' : 'No', yes(seen),
+        seen ? seen.firstAt : '', seen ? seen.lastAt : '', seen ? seen.visits : '', seen ? seen.devices.join(', ') : '',
+        seen ? yes(seen.envelope) : '', seen ? (seen.film ? seen.film.charAt(0).toUpperCase() + seen.film.slice(1) : '') : '',
+        seen ? pagesText(seen.pages) : '', seen ? yes(seen.calendar) : '', seen ? yes(seen.map) : '',
+        yes(reply), reply ? (reply.attending ? 'Yes' : 'No') : '', reply ? reply.partySize : '', remindedAt || '', link || ''];
+    };
+    const listedKeys = new Set(data.invitations.map(item => nameKey(item.name)));
+    const seenOffList = (data.seenElsewhere || []).map(entry => guestRow(entry.name, entry.side, '', false, entry, '', ''));
+    const seenOffListKeys = new Set((data.seenElsewhere || []).map(entry => nameKey(entry.name)));
+    const repliedOffList = (data.replies || []).filter(reply => !reply.onList)
+      .filter(reply => !seenOffListKeys.has(nameKey(reply.invitation || reply.name)) && !listedKeys.has(nameKey(reply.invitation || reply.name)))
+      .map(reply => guestRow(reply.invitation || reply.name, reply.side, '', false, null, '', ''));
+
+    const sides = ['all', 'ruzbeh', 'rukhshana', ...(data.totals.unassigned && data.totals.unassigned.invitations ? ['unassigned'] : [])];
+    const sideHeaders = {all: 'Everyone', ruzbeh: 'Ruzbeh', rukhshana: 'Rukhshana', unassigned: 'No side'};
+    const summaryRow = (label, pick) => [label, ...sides.map(side => pick(data.totals[side] || data.totals.all))];
+
+    return [
+      {name: 'Summary', columns: [{header: 'What', width: 30}, ...sides.map(side => ({header: sideHeaders[side], type: 'number', width: 12}))], rows: [
+        summaryRow('Invitations on your list', sum => sum.invitations),
+        summaryRow('Opened the card', sum => sum.opened || 0),
+        summaryRow('Replied', sum => sum.replied),
+        summaryRow('Still waiting', sum => sum.waiting),
+        summaryRow('Households coming', sum => sum.householdsAttending),
+        summaryRow('Households not coming', sum => sum.householdsDeclining),
+        summaryRow('Guests coming', sum => sum.guests),
+        ...data.meals.map(meal => summaryRow(meal, sum => sum.meals[meal] || 0)),
+        [],
+        [`File made ${new Date().toLocaleString('en-IN', {dateStyle: 'medium', timeStyle: 'short'})}`]
+      ]},
+      {name: 'Guests', columns: [
+        {header: 'Invitation', width: 30}, {header: 'Side', width: 11}, {header: 'Phone', width: 16}, {header: 'On invite list', width: 12},
+        {header: 'Opened the card', width: 10}, {header: 'First opened', type: 'date', width: 21}, {header: 'Last opened', type: 'date', width: 21},
+        {header: 'Visits', type: 'number', width: 8}, {header: 'Devices', width: 14}, {header: 'Opened envelope', width: 10},
+        {header: 'Film', width: 10}, {header: 'Pages seen', width: 34}, {header: 'Added to calendar', width: 10}, {header: 'Opened map', width: 10},
+        {header: 'Replied', width: 9}, {header: 'Coming', width: 9}, {header: 'Party size', type: 'number', width: 9},
+        {header: 'Reminded at', type: 'date', width: 21}, {header: 'Personal link', width: 50}],
+      rows: [...data.invitations.map(item => guestRow(item.name, item.side, item.phone, true, item.seen, item.remindedAt, item.link)),
+        ...seenOffList, ...repliedOffList]},
+      {name: 'Activity', columns: [
+        {header: 'When', type: 'date', width: 21}, {header: 'Who', width: 30}, {header: 'Side', width: 11},
+        {header: 'What happened', width: 40}, {header: 'Details', width: 50}, {header: 'Device', width: 10}, {header: 'Visit', type: 'number', width: 7}],
+      rows: (data.activity || []).map(event => [event.at, linkTitle(event.name), sideName(event.side), eventWhat(event), eventDetail(event),
+        event.device || '', event.visitNumber || ''])},
+      {name: 'Replies', columns: [
+        {header: 'Updated at', type: 'date', width: 21}, {header: 'Invitation', width: 30}, {header: 'Name given', width: 22}, {header: 'Side', width: 11},
+        {header: 'Coming', width: 9}, {header: 'Party size', type: 'number', width: 9}, {header: 'Guests and meals', width: 50},
+        ...data.meals.map(meal => ({header: meal, type: 'number', width: 12})), {header: 'Note', width: 40},
+        {header: 'Times sent', type: 'number', width: 9}, {header: 'On invite list', width: 12}],
+      rows: (data.replies || []).map(reply => [reply.updatedAt, reply.invitation, reply.name, sideName(reply.side), reply.attending ? 'Yes' : 'No',
+        reply.partySize, reply.guestsText, ...data.meals.map(meal => reply.meals[meal] || 0), reply.note, reply.submissions, reply.onList ? 'Yes' : 'No'])},
+      {name: 'Gifts', columns: [
+        {header: 'Added at', type: 'date', width: 21}, {header: 'From', width: 30}, {header: 'Side', width: 11}, {header: 'Gift', width: 26},
+        {header: 'Amount (₹)', type: 'number', width: 12}, {header: 'Thank-you sent', type: 'date', width: 21}, {header: 'Note', width: 40}],
+      rows: (data.gifts || []).map(gift => [gift.addedAt, gift.from, sideName(gift.side), gift.gift, gift.amount, gift.thankedAt, gift.note])}
+    ];
+  }
+
+  function exportFileName() {
+    const stamp = new Intl.DateTimeFormat('en-CA', {year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+    return `Ruzbeh-Rukhshana-guests-${stamp}.xlsx`;
+  }
+
+  // The file is made first and saved on a second tap: iPhones only open the share sheet straight from a tap.
+  async function openExport() {
+    if (!state.data) return;
+    const dialog = $('export-dialog');
+    state.exportData = null;
+    $('export-save').disabled = true;
+    $('export-text').textContent = 'Getting everything from the sheet…';
+    $('export-tabs').hidden = true;
+    $('export-sheet').hidden = !state.data.sheetUrl;
+    if (state.data.sheetUrl) $('export-sheet').href = state.data.sheetUrl;
+    if (!dialog.open) dialog.showModal();
+    let data = state.data;
+    let note = '';
+    try {
+      if (!demo) data = await call('export');
+    } catch (error) {
+      if (error.locked) { dialog.close(); load(); return; }
+      note = ' Couldn’t reach the sheet, so this has your last update.';
+    }
+    if (!dialog.open) return;
+    if (!window.WeddingXlsx) {
+      $('export-text').textContent = 'The Excel maker didn’t load. Refresh the page and try again.';
+      return;
+    }
+    const sheets = excelSheets(data);
+    state.exportData = WeddingXlsx.workbook(sheets);
+    $('export-text').textContent = `${exportFileName()} is ready.${note}`;
+    $('export-tabs').replaceChildren(...sheets.map(sheet => h('li', {},
+      h('b', {text: sheet.name}), ` ${plural(sheet.rows.filter(row => row.length).length, 'row')}`)));
+    $('export-tabs').hidden = false;
+    $('export-save').disabled = false;
+  }
+
+  async function saveExport() {
+    if (!state.exportData) return;
+    const name = exportFileName();
+    const file = new File([state.exportData], name, {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const phone = window.matchMedia('(pointer: coarse)').matches;
+    if (phone && navigator.canShare && navigator.canShare({files: [file]})) {
+      try {
+        await navigator.share({files: [file], title: name});
+        $('export-dialog').close();
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(file);
+    const link = h('a', {href: url, download: name, style: 'display:none'});
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $('export-dialog').close();
+    toast(`Saved ${name}`);
+  }
+
   // ---------- replies ----------
 
   const REPLY_FILTERS = {
@@ -972,16 +1338,24 @@
       state.openedQuery = '';
       go(button.dataset.view);
     }));
-    $('refresh').addEventListener('click', load);
+    $('refresh').addEventListener('click', () => load());
+    $('export').addEventListener('click', openExport);
+    $('export-close').addEventListener('click', () => $('export-dialog').close());
+    $('export-save').addEventListener('click', saveExport);
+    $('export-dialog').addEventListener('click', event => { if (event.target === $('export-dialog')) $('export-dialog').close(); });
     $('connect-form').addEventListener('submit', connect);
     $('gift-form').addEventListener('submit', saveGiftForm);
     $('gift-close').addEventListener('click', () => $('gift-dialog').close());
     $('gift-delete').addEventListener('click', deleteGift);
     $('gift-dialog').addEventListener('click', event => { if (event.target === $('gift-dialog')) $('gift-dialog').close(); });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && state.data && Date.now() - state.fetchedAt > STALE_AFTER_MS) load();
+      if (document.visibilityState === 'visible' && state.data && Date.now() - state.fetchedAt > LIVE_EVERY_MS) load({quiet: true});
+      renderUpdated();
     });
-    setInterval(renderUpdated, 30000);
+    window.addEventListener('online', pollLive);
+    window.addEventListener('offline', renderUpdated);
+    setInterval(pollLive, LIVE_EVERY_MS);
+    setInterval(renderUpdated, 10000);
 
     if (!demo && (!accessKey() || !endpoint())) {
       showConnect(accessKey() ? 'Almost there. Paste the web app URL from the Apps Script deployment.' : '');
@@ -990,10 +1364,11 @@
     if (!demo) {
       try {
         const snapshot = JSON.parse(stored('snapshot') || 'null');
-        if (snapshot && snapshot.data) Object.assign(state, {data: snapshot.data, fetchedAt: snapshot.fetchedAt});
+        if (snapshot && snapshot.data) Object.assign(state, {data: snapshot.data, fetchedAt: snapshot.fetchedAt, signature: dataSignature(snapshot.data)});
       } catch (error) { forget('snapshot'); }
     }
     showApp();
+    if (state.view === 'live') state.liveSeenAtOnEnter = stored('liveSeenAt');
     render();
     load();
   }
