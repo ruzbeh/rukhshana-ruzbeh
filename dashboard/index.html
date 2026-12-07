@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap">
-  <link rel="stylesheet" href="dashboard.css?v=6">
+  <link rel="stylesheet" href="dashboard.css?v=7">
 </head>
 <body>
   <div class="demo-banner" id="demo-banner" hidden>Sample data · not your guests</div>
@@ -186,6 +186,32 @@
     </form>
   </dialog>
 
+  <dialog class="sheet" id="call-dialog" aria-labelledby="call-title">
+    <form method="dialog" id="call-form" class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="call-title">How did the call go?</h2>
+        <button class="icon-button" type="button" id="call-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <p class="export-text" id="call-who"></p>
+      <fieldset class="choices">
+        <legend class="sr-only">How did the call go</legend>
+        <label class="choice"><input type="radio" name="result" value="Invited"><span>Invited</span></label>
+        <label class="choice"><input type="radio" name="result" value="No answer"><span>No answer</span></label>
+        <label class="choice"><input type="radio" name="result" value="Call back"><span>Call back</span></label>
+      </fieldset>
+      <label class="field">
+        <span>Note <small>(optional)</small></span>
+        <input name="note" autocomplete="off" maxlength="200" placeholder="After 7 pm, coming with mother…">
+      </label>
+      <p class="form-error" id="call-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button class="button button--primary" type="submit" id="call-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="sheet" id="upload-dialog" aria-labelledby="upload-title">
     <div class="sheet-body">
       <div class="sheet-head">
@@ -208,6 +234,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="xlsx.js?v=2"></script>
-  <script src="dashboard.js?v=8"></script>
+  <script src="dashboard.js?v=9"></script>
 </body>
 </html>

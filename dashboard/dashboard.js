@@ -7,6 +7,7 @@
   const WEDDING_LABEL = 'Friday 26 February 2027';
   const WEDDING_WHEN = 'Friday, 26 February 2027 · 6 PM';
   const WEDDING_VENUE = 'Albless Baug, Charni Road East, Mumbai';
+  const SMS_WHEN = 'Fri 26 Feb 2027, 6 PM';
   const STORE = 'wedding-dashboard:';
   const LIVE_EVERY_MS = 30 * 1000;
   const SIDE_LABELS = {all: 'Everyone', ruzbeh: 'Ruzbeh’s side', rukhshana: 'Rukhshana’s side', unassigned: 'No side set'};
@@ -20,6 +21,13 @@
   const PASSWORD_MIN_LENGTH = 8;
   const PASSWORD_PROMPT = 'Type your dashboard password.';
   const LINK_PROMPT = 'Paste your private dashboard link. It is in the Summary tab of the RSVP sheet.';
+  const SENDERS = ['ruzbeh', 'rukhshana'];
+  const CALL_RESULTS = ['Invited', 'No answer', 'Call back'];
+  const CALL_EVENT_WORDS = {Invited: 'Called: invited', 'No answer': 'Called: no answer', 'Call back': 'Called: call back'};
+  const CALL_ROW_LEADS = {Invited: '', 'No answer': 'No answer · ', 'Call back': 'Call back · '};
+  const CALL_WAITING_WORDS = {'No answer': 'No answer on the call', 'Call back': 'Asked for a call back'};
+  const CALL_ASK_WITHIN_MS = 2 * 60 * 60 * 1000;
+  const DIALER_OPENS_WITHIN_MS = 30 * 1000;
 
   const $ = id => document.getElementById(id);
   const demo = new URLSearchParams(location.search).has('demo');
@@ -43,6 +51,15 @@
     sending: null,
     testEmailOpen: false,
     whatsappAll: false,
+    smsAll: false,
+    callsAll: false,
+    phoneOwner: SENDERS.includes(stored('phoneOwner')) ? stored('phoneOwner') : '',
+    ownerSideApplied: false,
+    calling: storedCall(),
+    callFor: '',
+    writesInFlight: 0,
+    lastWriteAt: 0,
+    reloadWanted: false,
     side: stored('side') || 'all',
     view: VIEWS.includes(stored('view')) ? stored('view') : 'overview',
     replyFilter: 'all',
@@ -73,6 +90,13 @@
   function forget(name) {
     memory.delete(name);
     try { localStorage.removeItem(STORE + name); } catch (error) { /* private mode */ }
+  }
+
+  function storedCall() {
+    try {
+      const calling = JSON.parse(stored('calling') || 'null');
+      return calling && calling.name && Date.now() - calling.at < CALL_ASK_WITHIN_MS ? calling : null;
+    } catch (error) { return null; }
   }
 
   function takeLinkFromAddress() {
@@ -145,12 +169,27 @@
       return {ok: true, gifts: copy(demoData.gifts)};
     }
     if (action === 'setPassword') return {ok: true};
-    const demoSent = invitation => (invitation.sent = invitation.sent || {email: '', whatsapp: '', emailError: ''});
+    const demoSent = invitation => (invitation.sent = invitation.sent || {email: '', whatsapp: '', sms: '', emailError: '', call: null, by: {}});
+    const demoPhoneSend = (channel, result, note, apply) => {
+      const at = new Date().toISOString();
+      const by = SENDERS.includes(extra.by) ? extra.by : '';
+      demoData.invitations.filter(item => item.name === extra.invitation).forEach(item => {
+        const sent = demoSent(item);
+        sent.by = sent.by || {};
+        apply(sent, at, by);
+        demoData.activity.unshift({at, kind: 'invited', name: item.name, side: item.side, channel, failed: false, detail: '',
+          result: channel === 'Call' ? result : '', note, by});
+      });
+      return {ok: true, at};
+    };
     if (action === 'emailQuota') return {ok: true, quota: 100};
     if (action === 'testEmail') return {ok: true, quota: 99};
-    if (action === 'markWhatsApp') {
-      demoData.invitations.filter(item => item.name === extra.invitation).forEach(item => { demoSent(item).whatsapp = new Date().toISOString(); });
-      return {ok: true};
+    if (action === 'markWhatsApp') return demoPhoneSend('WhatsApp', 'Opened WhatsApp', '', (sent, at, by) => { sent.whatsapp = at; sent.by.whatsapp = by; });
+    if (action === 'markSms') return demoPhoneSend('SMS', 'Opened Messages', '', (sent, at, by) => { sent.sms = at; sent.by.sms = by; });
+    if (action === 'markCall') {
+      if (!CALL_RESULTS.includes(extra.result)) throw new Error('Say how the call went');
+      const note = String(extra.note || '').trim().slice(0, 200);
+      return demoPhoneSend('Call', extra.result, note, (sent, at, by) => { sent.call = {at, result: extra.result, note, by}; });
     }
     if (action === 'sendEmails') {
       const wanted = extra.only ? new Set(extra.only.map(nameKey)) : null;
@@ -179,14 +218,17 @@
   const newestActivityAt = data => (data && data.activity && data.activity[0] ? data.activity[0].at : '');
 
   // A quiet load is the 30-second live poll: no spinner, no error toasts, and no re-render unless something changed.
+  // A read that started before a send was noted may not have it yet; drop it and read again once the sends settle.
   async function load({quiet = false} = {}) {
-    if (state.loading) return;
+    if (state.loading) { state.reloadWanted = true; return; }
     state.loading = true;
     state.quietLoading = quiet;
     if (!quiet) document.body.classList.add('is-refreshing');
+    const startedAt = Date.now();
     try {
       const data = await call('dashboard');
       if (!demo && !accessKey()) return;
+      if (state.writesInFlight || state.lastWriteAt > startedAt) { state.reloadWanted = true; return; }
       const signature = dataSignature(data);
       state.fetchedAt = Date.now();
       state.liveOk = true;
@@ -220,6 +262,10 @@
       state.quietLoading = false;
       document.body.classList.remove('is-refreshing');
       renderUpdated();
+      if (state.reloadWanted && !state.writesInFlight) {
+        state.reloadWanted = false;
+        setTimeout(() => load({quiet: true}), 0);
+      }
     }
   }
 
@@ -287,6 +333,8 @@
     sheet: '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M4.5 9.5h15M4.5 14.5h15M10 4.5v15"/>',
     upload: '<path d="M12 20V9m0 0-4 4m4-4 4 4"/><path d="M5 4.5h14"/>',
     mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
+    phone: '<path d="M8.6 3.9 6.4 4.4a2 2 0 0 0-1.5 2.1c.6 6.9 6 12.3 12.6 12.9a2 2 0 0 0 2.1-1.5l.5-2.2a1 1 0 0 0-.6-1.2l-3-1.2a1 1 0 0 0-1.1.3l-1.2 1.4a11 11 0 0 1-4.8-4.8l1.4-1.2a1 1 0 0 0 .3-1.1l-1.2-3a1 1 0 0 0-1.2-.6z"/>',
+    sms: '<path d="M5 5.5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5v-3.5H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>',
     back: '<path d="m15 6-6 6 6 6"/>'
   };
 
@@ -489,7 +537,10 @@
       state.freshKeys = new Set();
       if (state.data) remember('liveSeenAt', newestActivityAt(state.data) || stored('liveSeenAt'));
     }
-    if (view === 'send' && state.view !== 'send') Object.assign(state, {emailQuota: null, emailProblem: '', whatsappAll: false});
+    if (view === 'send' && state.view !== 'send') {
+      Object.assign(state, {emailQuota: null, emailProblem: '', whatsappAll: false, smsAll: false, callsAll: false});
+      openOwnSide();
+    }
     state.view = view;
     remember('view', view);
     render();
@@ -710,11 +761,15 @@
       + `we would love to know if you can join us on ${WEDDING_LABEL}. You can reply on your invitation here: ${invitation.link}`;
   }
 
+  // Only numbers written without a country code are taken as Indian; +65 9123 4567 stays Singaporean.
   function whatsappNumber(phone) {
-    let digits = String(phone || '').replace(/\D/g, '');
-    if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
-    if (digits.length === 10) digits = `91${digits}`;
-    return digits.length >= 11 ? digits : '';
+    const text = String(phone || '').trim().replace(/^'/, '');
+    const international = /^(\+|00)/.test(text);
+    let digits = text.replace(/\D/g, '');
+    if (text.startsWith('00')) digits = digits.slice(2);
+    if (!international && digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+    if (!international && digits.length === 10) digits = `91${digits}`;
+    return digits.length >= (international ? 8 : 11) && digits.length <= 15 ? digits : '';
   }
 
   function markReminded(invitation, refresh) {
@@ -768,7 +823,8 @@
         invitation.remindedAt
           ? h('span', {class: 'reminded', text: `Reminded ${ago(invitation.remindedAt)}`})
           : h('span', {text: 'Not reminded yet'}),
-        invitedAt(invitation) ? h('span', {text: `Invited ${ago(invitedAt(invitation))}`}) : h('span', {text: 'Not invited yet'})),
+        invitedAt(invitation) ? h('span', {text: `Invited ${ago(invitedAt(invitation))}`}) : h('span', {text: 'Not invited yet'}),
+        lastCall(invitation) && CALL_WAITING_WORDS[lastCall(invitation).result] ? h('span', {text: CALL_WAITING_WORDS[lastCall(invitation).result]}) : null),
       h('div', {class: 'item-actions'}, actions));
     return item;
   }
@@ -905,22 +961,31 @@
       case 'map': return 'Opened the map';
       case 'reply': return event.attending ? `Replied: ${coming}` : 'Replied: can’t come';
       case 'changed': return event.attending ? `Changed reply: ${coming}` : 'Changed reply: can’t come';
-      case 'invited':
-        if (event.failed) return 'Invitation email didn’t go';
-        return event.channel === 'Email' ? 'Invitation sent by email' : 'Invitation opened in WhatsApp to send';
+      case 'invited': return invitedWhat(event);
       default: return String(event.kind || '');
     }
   }
 
+  function invitedWhat(event) {
+    if (event.failed) return 'Invitation email didn’t go';
+    if (event.channel === 'Email') return 'Invitation sent by email';
+    if (event.channel === 'SMS') return 'Invitation opened in Messages to send';
+    if (event.channel === 'Call') return CALL_EVENT_WORDS[event.result] || 'Called';
+    return 'Invitation opened in WhatsApp to send';
+  }
+
   function eventDetail(event) {
-    if (event.kind === 'invited') return event.failed ? event.detail || '' : '';
+    if (event.kind === 'invited') {
+      if (event.failed) return event.detail || '';
+      return [SIDE_NAMES[event.by] ? `by ${SIDE_NAMES[event.by]}` : '', event.note ? `“${event.note}”` : ''].filter(Boolean).join(' · ');
+    }
     if (!REPLY_KINDS.includes(event.kind)) return '';
     return [event.givenName ? `as ${event.givenName}` : '', event.guests, event.note ? `“${event.note}”` : ''].filter(Boolean).join(' · ');
   }
 
   function eventTone(event) {
     if (REPLY_KINDS.includes(event.kind)) return event.attending ? 'yes' : 'no';
-    if (event.kind === 'invited') return event.failed ? 'no' : 'sent';
+    if (event.kind === 'invited') return event.failed ? 'no' : event.channel === 'Call' && event.result !== 'Invited' ? 'step' : 'sent';
     return event.kind === 'opened' ? 'open' : 'step';
   }
 
@@ -1044,7 +1109,9 @@
     });
     const guestRow = (name, side, phone, onList, seen, remindedAt, link, email = '', sent = null) => {
       const reply = replyByName.get(nameKey(name));
-      return [linkTitle(name), sideName(side), phone || '', email || '', sent ? sent.email : '', sent ? sent.whatsapp : '',
+      const call = sent && sent.call;
+      return [linkTitle(name), sideName(side), phone || '', email || '', sent ? sent.email || '' : '', sent ? sent.whatsapp || '' : '',
+        sent ? sent.sms || '' : '', call ? call.at : '', call ? call.result : '', call ? call.note || '' : '', call ? sideName(call.by) : '',
         sent && sent.emailError ? sent.emailError : '', onList ? 'Yes' : 'No', yes(seen),
         seen ? seen.firstAt : '', seen ? seen.lastAt : '', seen ? seen.visits : '', seen ? seen.devices.join(', ') : '',
         seen ? yes(seen.envelope) : '', seen ? (seen.film ? seen.film.charAt(0).toUpperCase() + seen.film.slice(1) : '') : '',
@@ -1068,6 +1135,9 @@
         summaryRow('Invitations on your list', sum => sum.invitations),
         sentRow('Invitation emailed', item => item.sent && item.sent.email),
         sentRow('WhatsApp opened to send', item => item.sent && item.sent.whatsapp),
+        sentRow('SMS opened to send', item => item.sent && item.sent.sms),
+        sentRow('Invited on a call', item => lastCall(item) && lastCall(item).result === 'Invited'),
+        sentRow('Calls to try again', item => lastCall(item) && lastCall(item).result !== 'Invited'),
         summaryRow('Opened the card', sum => sum.opened || 0),
         summaryRow('Replied', sum => sum.replied),
         summaryRow('Still waiting', sum => sum.waiting),
@@ -1081,6 +1151,8 @@
       {name: 'Guests', columns: [
         {header: 'Invitation', width: 30}, {header: 'Side', width: 11}, {header: 'Phone', width: 16}, {header: 'Email', width: 28},
         {header: 'Invitation emailed', type: 'date', width: 21}, {header: 'WhatsApp opened to send', type: 'date', width: 21},
+        {header: 'SMS opened to send', type: 'date', width: 21}, {header: 'Last call', type: 'date', width: 21},
+        {header: 'Call result', width: 12}, {header: 'Call note', width: 30}, {header: 'Called by', width: 11},
         {header: 'Email problem', width: 24}, {header: 'On invite list', width: 12},
         {header: 'Opened the card', width: 10}, {header: 'First opened', type: 'date', width: 21}, {header: 'Last opened', type: 'date', width: 21},
         {header: 'Visits', type: 'number', width: 8}, {header: 'Devices', width: 14}, {header: 'Opened envelope', width: 10},
@@ -1175,7 +1247,15 @@
   // ---------- sending the invitations ----------
 
   const sentBy = (invitation, channel) => Boolean(invitation.sent && invitation.sent[channel]);
-  const invitedAt = invitation => (invitation.sent ? [invitation.sent.email, invitation.sent.whatsapp].filter(Boolean).sort().pop() || '' : '');
+  const sender = (invitation, channel) => (invitation.sent && invitation.sent.by && invitation.sent.by[channel]) || '';
+  const byWhom = side => (SIDE_NAMES[side] ? ` by ${SIDE_NAMES[side]}` : '');
+  const lastCall = invitation => (invitation.sent && invitation.sent.call) || null;
+  const answeredCallAt = invitation => (lastCall(invitation) && lastCall(invitation).result === 'Invited' ? lastCall(invitation).at : '');
+
+  function invitedAt(invitation) {
+    if (!invitation.sent) return '';
+    return [invitation.sent.email, invitation.sent.whatsapp, invitation.sent.sms, answeredCallAt(invitation)].filter(Boolean).sort().pop() || '';
+  }
   const coupleFor = side => SIGNATURE_BY_SIDE[side] || SIGNATURE_BY_SIDE.unassigned;
 
   function normalPhone(value) {
@@ -1221,6 +1301,20 @@
     ].join('\n');
   }
 
+  // One emoji or curly quote switches a whole SMS to Unicode (70 characters a part, not 153); plain and short it goes as two parts.
+  function smsText(invitation) {
+    const couple = coupleFor(invitation.side);
+    return [
+      `Dear ${invitation.name.replace(/^the\s+/i, '')},`,
+      `With joy, we invite you to our wedding on ${SMS_WHEN} at ${WEDDING_VENUE}.`,
+      `Your invitation and RSVP: ${invitation.link}`,
+      `With love, ${couple}`
+    ].join('\n').replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+  }
+
+  const smsHref = invitation => `sms:+${whatsappNumber(invitation.phone)}?&body=${encodeURIComponent(smsText(invitation))}`;
+  const telHref = invitation => `tel:+${whatsappNumber(invitation.phone)}`;
+
   function sendCounts(list) {
     const withEmail = list.filter(item => item.email);
     const withPhone = list.filter(item => whatsappNumber(item.phone));
@@ -1230,6 +1324,8 @@
       emailed: withEmail.filter(item => sentBy(item, 'email')).length,
       withPhone: withPhone.length,
       whatsapped: withPhone.filter(item => sentBy(item, 'whatsapp')).length,
+      texted: withPhone.filter(item => sentBy(item, 'sms')).length,
+      called: withPhone.filter(answeredCallAt).length,
       invited: list.filter(item => invitedAt(item)).length,
       unreachable: list.filter(item => !item.email && !whatsappNumber(item.phone)).length
     };
@@ -1242,7 +1338,7 @@
       h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'Invitations sent'})),
       h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.invited)}),
         h('span', {class: 'big-unit', text: `of ${plural(count.total, 'invitation')}`})),
-      h('p', {class: 'fine', text: `Email ${numberFormat.format(count.emailed)} of ${numberFormat.format(count.withEmail)} · WhatsApp ${numberFormat.format(count.whatsapped)} of ${numberFormat.format(count.withPhone)}`}),
+      h('p', {class: 'fine', text: `Email ${numberFormat.format(count.emailed)} of ${numberFormat.format(count.withEmail)} · WhatsApp ${numberFormat.format(count.whatsapped)} · SMS ${numberFormat.format(count.texted)} · Calls ${numberFormat.format(count.called)}`}),
       h('button', {class: 'link-button', type: 'button', onclick: () => go('send')},
         count.invited < count.total ? 'Send invitations' : 'Guest list and sending', icon('chevron')));
   }
@@ -1256,11 +1352,14 @@
       h('div', {class: 'view-head'},
         h('h2', {class: 'view-title', text: 'Send invitations'}),
         h('p', {class: 'view-text', text: state.side === 'all'
-          ? 'Upload your guest list, then send by email and WhatsApp. Every invitation sent is written to the Sent tab of the sheet.'
+          ? 'Upload your guest list, then send by email, WhatsApp, SMS or a call. Every invitation sent is written to the Sent tab of the sheet.'
           : `Showing ${SIDE_LABELS[state.side]} only. Sending here sends to these invitations only.`})),
+      phoneOwnerCard(),
       guestListCard(count),
       count.total ? emailCard(list, count) : null,
       count.total ? whatsappCard(list, count) : null,
+      count.total ? smsCard(list, count) : null,
+      count.total ? callsCard(list, count) : null,
       count.unreachable ? h('p', {class: 'fine send-note', text: `${plural(count.unreachable, 'invitation')} ${count.unreachable === 1 ? 'has' : 'have'} no phone or email yet. Add them to your file and upload it again.`}) : null);
   }
 
@@ -1349,7 +1448,7 @@
     let failed = 0;
     try {
       for (;;) {
-        const reply = await call('sendEmails', {only});
+        const reply = await call('sendEmails', {only, by: state.phoneOwner});
         state.sending.done += reply.sent;
         failed += reply.failed.length;
         state.emailQuota = reply.quota;
@@ -1409,7 +1508,7 @@
   function whatsappRow(invitation, again) {
     const number = whatsappNumber(invitation.phone);
     const sideLabel = state.side === 'all' ? SIDE_NAMES[invitation.side] : '';
-    const meta = again ? [`Opened in WhatsApp ${ago(invitation.sent.whatsapp)}`]
+    const meta = again ? [sender(invitation, 'whatsapp') ? `Opened in WhatsApp${byWhom(sender(invitation, 'whatsapp'))} · ${ago(invitation.sent.whatsapp)}` : `Opened in WhatsApp ${ago(invitation.sent.whatsapp)}`]
       : [sideLabel ? `${sideLabel} · ` : '', h('span', {class: 'phone', text: invitation.phone})];
     return h('li', {class: 'send-row'},
       h('span', {class: 'grow'}, h('span', {class: 'name', text: invitation.name}), h('span', {class: 'when'}, ...meta)),
@@ -1419,15 +1518,191 @@
 
   // The list re-draws a moment after the tap, so WhatsApp opens first and the next guest is on top on the way back.
   function markWhatsAppSent(invitation) {
+    notePhoneSend(invitation, 'markWhatsApp', sent => ({...sent, whatsapp: new Date().toISOString(), by: {...sent.by, whatsapp: state.phoneOwner}}));
+  }
+
+  function notePhoneSend(invitation, action, change, extra = {}, redrawAfterMs = 700) {
     const previous = invitation.sent;
-    invitation.sent = {email: '', emailError: '', ...(previous || {}), whatsapp: new Date().toISOString()};
-    setTimeout(renderKeepingPlace, 700);
-    call('markWhatsApp', {invitation: invitation.name, phone: invitation.phone}).catch(error => {
+    invitation.sent = change({email: '', whatsapp: '', sms: '', emailError: '', call: null, ...(previous || {}), by: {...((previous && previous.by) || {})}});
+    setTimeout(renderKeepingPlace, redrawAfterMs);
+    state.writesInFlight++;
+    call(action, {invitation: invitation.name, phone: invitation.phone, by: state.phoneOwner, ...extra}).catch(error => {
       invitation.sent = previous;
       renderKeepingPlace();
       if (error.locked) load();
       else toast('Couldn’t note that in the sheet');
+    }).finally(() => {
+      state.writesInFlight--;
+      state.lastWriteAt = Date.now();
+      if (!state.writesInFlight) load({quiet: true});
     });
+  }
+
+  // ---------- whose phone ----------
+
+  function phoneOwnerCard() {
+    if (state.phoneOwner) {
+      return h('p', {class: 'fine owner-line'}, `This is ${SIDE_NAMES[state.phoneOwner]}’s phone · `,
+        h('button', {class: 'link-button', type: 'button', onclick: () => choosePhoneOwner('')}, 'Change'));
+    }
+    return h('section', {class: 'card owner-card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'Whose phone is this?'})),
+      h('p', {class: 'fine', text: 'Texts and calls go out from this phone’s number. Each one is noted with who sent it, so you two never call the same person twice.'}),
+      h('div', {class: 'send-actions'}, SENDERS.map(side => h('button', {class: 'button', type: 'button', onclick: () => choosePhoneOwner(side)},
+        h('i', {class: `dot dot--${side}`}), SIDE_NAMES[side]))));
+  }
+
+  function choosePhoneOwner(side) {
+    state.phoneOwner = side;
+    if (!side) {
+      forget('phoneOwner');
+      renderKeepingPlace();
+      return;
+    }
+    remember('phoneOwner', side);
+    state.ownerSideApplied = true;
+    setSide(side);
+  }
+
+  // Each phone opens Send invitations on its own side once per visit; the side switch still works after that.
+  function openOwnSide() {
+    if (state.ownerSideApplied || !state.phoneOwner) return;
+    state.ownerSideApplied = true;
+    state.side = state.phoneOwner;
+    remember('side', state.phoneOwner);
+  }
+
+  // ---------- SMS ----------
+
+  function smsCard(list, count) {
+    const reachable = list.filter(item => whatsappNumber(item.phone));
+    const pending = reachable.filter(item => !sentBy(item, 'sms'));
+    const done = reachable.filter(item => sentBy(item, 'sms')).sort((a, b) => String(b.sent.sms).localeCompare(String(a.sent.sms)));
+    const shown = state.smsAll ? pending : pending.slice(0, 6);
+    return h('section', {class: 'card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: '4 · SMS'})),
+      h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.texted)}),
+        h('span', {class: 'big-unit', text: `of ${numberFormat.format(count.withPhone)} done`})),
+      h('p', {class: 'fine', text: !count.withPhone ? 'No phone numbers on the list yet.'
+        : 'For guests without WhatsApp. Each tap opens Messages with a short invitation and their link typed in, sent from this phone’s number. Press send there.'}),
+      pending.length ? h('details', {class: 'send-preview'}, h('summary', {text: 'See the message'}),
+        h('p', {class: 'send-message', text: smsText(pending[0])})) : null,
+      pending.length ? h('ul', {class: 'send-list'}, shown.map(item => smsRow(item, false))) : null,
+      pending.length > shown.length ? h('button', {class: 'link-button', type: 'button',
+        onclick: () => { state.smsAll = true; renderKeepingPlace(); }}, `Show all ${numberFormat.format(pending.length)}`) : null,
+      !pending.length && count.withPhone ? h('p', {class: 'fine', text: 'Everyone with a phone number has had a text.'}) : null,
+      done.length ? h('details', {class: 'send-done'}, h('summary', {text: `Done (${numberFormat.format(done.length)})`}),
+        h('ul', {class: 'send-list'}, done.map(item => smsRow(item, true)))) : null,
+      count.withPhone ? h('p', {class: 'fine', text: 'Most Indian plans allow 100 texts a day, and each invitation counts as 2. Use your phone for this; a computer may not open Messages.'}) : null);
+  }
+
+  function smsRow(invitation, again) {
+    const sideLabel = state.side === 'all' ? SIDE_NAMES[invitation.side] : '';
+    const meta = again ? [`Opened in Messages${byWhom(sender(invitation, 'sms'))} · ${ago(invitation.sent.sms)}`]
+      : [sideLabel ? `${sideLabel} · ` : '', h('span', {class: 'phone', text: invitation.phone}),
+        sentBy(invitation, 'whatsapp') ? h('span', {class: 'send-tag', text: 'Sent on WhatsApp'}) : null];
+    return h('li', {class: 'send-row'},
+      h('span', {class: 'grow'}, h('span', {class: 'name', text: invitation.name}), h('span', {class: 'when'}, ...meta)),
+      h('a', {class: `button button--small${again ? '' : ' button--primary'}`, href: smsHref(invitation),
+        onclick: () => markSmsSent(invitation)}, icon('sms'), again ? 'Again' : 'Text'));
+  }
+
+  function markSmsSent(invitation) {
+    notePhoneSend(invitation, 'markSms', sent => ({...sent, sms: new Date().toISOString(), by: {...sent.by, sms: state.phoneOwner}}));
+  }
+
+  // ---------- calls ----------
+
+  function callsCard(list, count) {
+    const reachable = list.filter(item => whatsappNumber(item.phone));
+    const neverCalled = reachable.filter(item => !lastCall(item));
+    const tryAgain = reachable.filter(item => lastCall(item) && lastCall(item).result !== 'Invited')
+      .sort((a, b) => String(a.sent.call.at).localeCompare(String(b.sent.call.at)));
+    const invited = reachable.filter(answeredCallAt).sort((a, b) => String(b.sent.call.at).localeCompare(String(a.sent.call.at)));
+    const pending = [...neverCalled, ...tryAgain];
+    const shown = state.callsAll ? pending : pending.slice(0, 6);
+    return h('section', {class: 'card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: '5 · Calls'})),
+      h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.called)}),
+        h('span', {class: 'big-unit', text: `of ${numberFormat.format(count.withPhone)} invited`})),
+      h('p', {class: 'fine', text: !count.withPhone ? 'No phone numbers on the list yet.'
+        : 'Call opens your phone’s dialer. When you come back here, say how it went. Log is for a call made from another phone.'}),
+      pending.length ? h('ul', {class: 'send-list'}, shown.map(item => callRow(item, false))) : null,
+      pending.length > shown.length ? h('button', {class: 'link-button', type: 'button',
+        onclick: () => { state.callsAll = true; renderKeepingPlace(); }}, `Show all ${numberFormat.format(pending.length)}`) : null,
+      !pending.length && count.withPhone ? h('p', {class: 'fine', text: 'Everyone with a phone number has been invited on a call.'}) : null,
+      invited.length ? h('details', {class: 'send-done'}, h('summary', {text: `Invited (${numberFormat.format(invited.length)})`}),
+        h('ul', {class: 'send-list'}, invited.map(item => callRow(item, true)))) : null,
+      count.withPhone ? h('p', {class: 'fine', text: 'Use your phone for this; a computer may not be able to call.'}) : null);
+  }
+
+  function callRow(invitation, invited) {
+    const call = lastCall(invitation);
+    const sideLabel = state.side === 'all' ? SIDE_NAMES[invitation.side] : '';
+    const meta = call
+      ? [`${CALL_ROW_LEADS[call.result] || ''}${CALL_ROW_LEADS[call.result] ? 'called' : 'Called'}${byWhom(call.by)} · ${ago(call.at)}`,
+        call.note ? h('span', {class: 'call-note', text: `“${call.note}”`}) : null]
+      : [sideLabel ? `${sideLabel} · ` : '', h('span', {class: 'phone', text: invitation.phone})];
+    return h('li', {class: 'send-row'},
+      h('span', {class: 'grow'}, h('span', {class: 'name', text: invitation.name}), h('span', {class: 'when'}, ...meta)),
+      h('a', {class: `button button--small${invited ? '' : ' button--primary'}`, href: telHref(invitation),
+        onclick: () => startCall(invitation)}, icon('phone'), 'Call'),
+      invited ? null : h('button', {class: 'button button--small', type: 'button', onclick: () => openCallDialog(invitation)}, 'Log'));
+  }
+
+  function startCall(invitation) {
+    state.calling = {name: invitation.name, at: Date.now(), left: false};
+    remember('calling', JSON.stringify(state.calling));
+  }
+
+  function forgetCall() {
+    state.calling = null;
+    forget('calling');
+  }
+
+  function findInvitation(name) {
+    return state.data ? state.data.invitations.find(item => nameKey(item.name) === nameKey(name)) || null : null;
+  }
+
+  // The dialer hides this page right after a Call tap; a call cancelled at the phone's own prompt never does, so it is dropped.
+  function noteCallerLeft() {
+    if (!state.calling || state.calling.left) return;
+    if (Date.now() - state.calling.at > DIALER_OPENS_WITHIN_MS) { forgetCall(); return; }
+    state.calling.left = true;
+    remember('calling', JSON.stringify(state.calling));
+  }
+
+  function askHowCallWent() {
+    const calling = state.calling;
+    if (!calling || !calling.left) return;
+    forgetCall();
+    const invitation = Date.now() - calling.at < CALL_ASK_WITHIN_MS ? findInvitation(calling.name) : null;
+    if (invitation) openCallDialog(invitation);
+  }
+
+  function openCallDialog(invitation) {
+    $('call-form').reset();
+    $('call-error').hidden = true;
+    state.callFor = invitation.name;
+    $('call-who').textContent = `${invitation.name} · ${invitation.phone}`;
+    if (!$('call-dialog').open) $('call-dialog').showModal();
+  }
+
+  function saveCall(event) {
+    event.preventDefault();
+    const form = $('call-form');
+    const result = form.elements.result.value;
+    if (!CALL_RESULTS.includes(result)) {
+      $('call-error').textContent = 'Pick how it went.';
+      $('call-error').hidden = false;
+      return;
+    }
+    const note = form.elements.note.value.trim().slice(0, 200);
+    const invitation = findInvitation(state.callFor);
+    $('call-dialog').close();
+    if (!invitation) { toast('That invitation is no longer on the list'); return; }
+    notePhoneSend(invitation, 'markCall', sent => ({...sent, call: {at: new Date().toISOString(), result, note, by: state.phoneOwner}}), {result, note}, 0);
+    if (result === 'Invited') toast(`${invitation.name}: invited`);
   }
 
   function downloadTemplate() {
@@ -1818,7 +2093,10 @@
     if (!confirm(`Log out of this phone? ${warning}`)) return;
     forget('key');
     forget('snapshot');
-    Object.assign(state, {data: null, fetchedAt: 0, signature: '', liveOk: false, exportData: null, freshKeys: new Set()});
+    forget('phoneOwner');
+    forget('calling');
+    Object.assign(state, {data: null, fetchedAt: 0, signature: '', liveOk: false, exportData: null, freshKeys: new Set(),
+      phoneOwner: '', ownerSideApplied: false, calling: null, callFor: ''});
     showConnect(hadPassword ? {message: 'Logged out of this phone.'} : {mode: 'link', message: 'Logged out. Paste the link from the Summary tab of the RSVP sheet to come back.'});
   }
 
@@ -1919,7 +2197,13 @@
     $('gift-close').addEventListener('click', () => $('gift-dialog').close());
     $('gift-delete').addEventListener('click', deleteGift);
     $('gift-dialog').addEventListener('click', event => { if (event.target === $('gift-dialog')) $('gift-dialog').close(); });
+    $('call-form').addEventListener('submit', saveCall);
+    $('call-form').addEventListener('change', () => { $('call-error').hidden = true; });
+    $('call-close').addEventListener('click', () => $('call-dialog').close());
+    $('call-dialog').addEventListener('click', event => { if (event.target === $('call-dialog')) $('call-dialog').close(); });
     document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') noteCallerLeft();
+      if (document.visibilityState === 'visible') askHowCallWent();
       if (document.visibilityState === 'visible' && state.data && Date.now() - state.fetchedAt > LIVE_EVERY_MS) load({quiet: true});
       renderUpdated();
     });
@@ -1940,8 +2224,9 @@
     }
     showApp();
     if (state.view === 'live') state.liveSeenAtOnEnter = stored('liveSeenAt');
+    if (state.view === 'send') openOwnSide();
     render();
-    load();
+    load().then(askHowCallWent);
   }
 
   start();
