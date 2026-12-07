@@ -42,6 +42,8 @@
     signature: '',
     renderPending: false,
     freshKeys: new Set(),
+    liveShown: {},
+    chartDay: '',
     liveSeenAtOnEnter: '',
     exportData: null,
     upload: null,
@@ -469,6 +471,7 @@
     $('login-form').hidden = byLink;
     $('connect-form').hidden = !byLink;
     $('connect-text').textContent = message || (byLink ? LINK_PROMPT : PASSWORD_PROMPT);
+    document.querySelectorAll('[data-connect-mode]').forEach(hint => { hint.hidden = hint.dataset.connectMode !== (byLink ? 'link' : 'password'); });
     $('connect-endpoint-field').hidden = Boolean(ENDPOINT);
     $('connect-endpoint').required = !ENDPOINT;
     $('connect-endpoint').value = stored('endpoint');
@@ -1067,10 +1070,182 @@
       })))));
   }
 
+  // ---------- live numbers and chart ----------
+
+  const CHART_DAYS = 14;
+  const ON_CARD_WINDOW_MS = 10 * 60 * 1000;
+  const COUNT_UP_MS = 700;
+  const GUEST_KINDS = [...OPEN_KINDS, ...REPLY_KINDS];
+  const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Days are the phone's own calendar days: an ISO string sliced at 10 would file an 1 am open in India under yesterday.
+  function localDayKey(value) {
+    const date = value instanceof Date ? value : new Date(value || '');
+    if (isNaN(date)) return '';
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+  const isToday = value => Boolean(value) && localDayKey(value) === localDayKey(new Date());
+  const weekdayDate = date => date.toLocaleDateString('en-IN', {weekday: 'short', day: 'numeric', month: 'short'});
+
+  function householdsOnCardNow() {
+    const since = Date.now() - ON_CARD_WINDOW_MS;
+    const households = new Set();
+    activity().filter(event => GUEST_KINDS.includes(event.kind) && new Date(event.at).getTime() >= since)
+      .forEach(event => households.add(nameKey(event.name) || event.visit || 'unnamed'));
+    return households.size;
+  }
+
+  function fillOnCardNow(line) {
+    const count = householdsOnCardNow();
+    line.hidden = !count;
+    line.replaceChildren(...(count ? [
+      h('span', {class: 'live-dot is-live', 'aria-hidden': 'true'}),
+      h('span', {}, h('b', {text: numberFormat.format(count)}), ' on the card right now'),
+      h('span', {class: 'when', text: '· last 10 min'})] : []));
+  }
+
+  function refreshOnCardNow() {
+    const line = $('on-card-now');
+    if (line && state.data) fillOnCardNow(line);
+  }
+
+  function liveNumbers() {
+    const list = invitations();
+    const sum = totals();
+    return {
+      total: list.length,
+      opened: list.filter(item => item.seen).length,
+      openedToday: list.filter(item => item.seen && isToday(item.seen.firstAt)).length,
+      replied: sum.replied,
+      repliedToday: replies().filter(reply => reply.onList && isToday(reply.updatedAt)).length,
+      guests: sum.guests,
+      invited: sendCounts(list).invited,
+      sentToday: list.filter(item => isToday(invitedAt(item))).length
+    };
+  }
+
+  // The real number is in the hidden span at once; only the visible digits run up to it.
+  function countUp(element, from, to) {
+    const startedAt = performance.now();
+    const step = now => {
+      if (!element.isConnected) return;
+      const progress = Math.min(1, (now - startedAt) / COUNT_UP_MS);
+      const eased = 1 - (1 - progress) ** 3;
+      element.textContent = numberFormat.format(Math.round(from + (to - from) * eased));
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function statTile(key, label, value, ...sub) {
+    const shown = state.liveShown[key];
+    const start = shown == null ? 0 : shown;
+    const animate = start !== value && !reduceMotion();
+    const digits = h('span', {'aria-hidden': 'true', text: numberFormat.format(animate ? start : value)});
+    if (animate) countUp(digits, start, value);
+    state.liveShown[key] = value;
+    return h('div', {class: 'stat-tile'},
+      h('p', {class: 'stat-label', text: label}),
+      h('p', {class: 'stat-value'}, digits, h('span', {class: 'sr-only', text: numberFormat.format(value)})),
+      h('p', {class: 'stat-sub'}, ...sub));
+  }
+
+  const todayChip = (count, words) => (count ? h('span', {class: 'chip chip--coming', text: words}) : null);
+
+  function statTiles() {
+    const numbers = liveNumbers();
+    const ofList = numbers.total ? `of ${numberFormat.format(numbers.total)}` : 'none on your list yet';
+    return h('div', {class: 'stat-tiles'},
+      statTile('opened', 'Opened', numbers.opened, ofList, todayChip(numbers.openedToday, `+${numberFormat.format(numbers.openedToday)} today`)),
+      statTile('replied', 'Replied', numbers.replied, ofList, todayChip(numbers.repliedToday, `+${numberFormat.format(numbers.repliedToday)} today`)),
+      statTile('guests', 'Guests coming', numbers.guests, householdsLine(totals())),
+      statTile('invited', 'Invited', numbers.invited, ofList, todayChip(numbers.sentToday, `${numberFormat.format(numbers.sentToday)} sent today`)));
+  }
+
+  function chartDays() {
+    const today = new Date();
+    const days = Array.from({length: CHART_DAYS}, (_, index) => {
+      const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (CHART_DAYS - 1 - index));
+      return {date, key: localDayKey(date), opened: 0, replied: 0};
+    });
+    const byKey = new Map(days.map(day => [day.key, day]));
+    invitations().forEach(item => {
+      const day = item.seen && byKey.get(localDayKey(item.seen.firstAt));
+      if (day) day.opened++;
+    });
+    replies().filter(reply => reply.onList).forEach(reply => {
+      const day = byKey.get(localDayKey(reply.updatedAt));
+      if (day) day.replied++;
+    });
+    return days;
+  }
+
+  const dayWords = day => `${isToday(day.date) ? 'Today' : weekdayDate(day.date)} · ${numberFormat.format(day.opened)} opened · ${numberFormat.format(day.replied)} replied`;
+
+  function offListLine() {
+    const opens = openedElsewhere().length;
+    const offListReplies = replies().filter(reply => !reply.onList).length;
+    const parts = [opens ? plural(opens, 'open') : '', offListReplies ? plural(offListReplies, 'reply', 'replies') : ''].filter(Boolean);
+    return parts.length ? h('p', {class: 'fine', text: `Not counted here: ${parts.join(' and ')} from links not on your list.`}) : null;
+  }
+
+  function dayChart() {
+    const days = chartDays();
+    const top = Math.max(0, ...days.map(day => day.opened + day.replied));
+    const head = h('div', {class: 'card-head'}, h('p', {class: 'label', text: `Last ${CHART_DAYS} days`}));
+    if (!top) {
+      return h('section', {class: 'card'}, head,
+        h('p', {class: 'chart-empty', text: 'Bars fill in as guests open their cards and reply.'}), offListLine());
+    }
+    const picked = days.find(day => day.key === state.chartDay) || null;
+    const readout = h('p', {class: 'chart-readout', 'aria-live': 'polite'});
+    const showDay = day => { readout.textContent = dayWords(day); };
+    const settle = () => showDay(days.find(day => day.key === state.chartDay) || days[days.length - 1]);
+    const columns = h('div', {class: `chart-days${picked ? ' has-pick' : ''}`});
+    columns.replaceChildren(...days.map(day => {
+      const total = day.opened + day.replied;
+      const parts = [
+        day.replied ? h('span', {class: 'part-replied', style: `flex:${day.replied} 1 0`}) : null,
+        day.opened ? h('span', {class: 'part-opened', style: `flex:${day.opened} 1 0`}) : null
+      ];
+      return h('button', {
+        class: 'chart-day', type: 'button', 'aria-label': dayWords(day), 'aria-pressed': String(day === picked),
+        onpointerenter: () => showDay(day), onpointerleave: settle, onfocus: () => showDay(day), onblur: settle,
+        onclick: event => {
+          state.chartDay = state.chartDay === day.key ? '' : day.key;
+          columns.classList.toggle('has-pick', Boolean(state.chartDay));
+          columns.querySelectorAll('.chart-day').forEach(button => button.setAttribute('aria-pressed', String(button === event.currentTarget && Boolean(state.chartDay))));
+          settle();
+        }
+      }, total ? h('span', {class: 'chart-bar', style: `height:${(total / top) * 100}%`}, ...parts) : null);
+    }));
+    settle();
+    const totalOpened = days.reduce((sum, day) => sum + day.opened, 0);
+    const totalReplied = days.reduce((sum, day) => sum + day.replied, 0);
+    return h('section', {class: 'card'},
+      head,
+      h('ul', {class: 'chart-legend'},
+        h('li', {}, h('i', {class: 'series-key series-key--opened', 'aria-hidden': 'true'}), 'Opened for the first time', h('b', {text: numberFormat.format(totalOpened)})),
+        h('li', {}, h('i', {class: 'series-key series-key--replied', 'aria-hidden': 'true'}), 'Replied', h('b', {text: numberFormat.format(totalReplied)}))),
+      h('div', {class: 'chart-plot', role: 'group', 'aria-label': `Opened and replied per day, last ${CHART_DAYS} days`},
+        h('span', {class: 'chart-top', 'aria-hidden': 'true'}, h('span', {text: numberFormat.format(top)})),
+        columns),
+      h('div', {class: 'chart-axis', 'aria-hidden': 'true'},
+        h('span', {text: shortDate(days[0].date)}), h('span', {text: shortDate(days[Math.floor(CHART_DAYS / 2)].date)}), h('span', {text: 'Today'})),
+      readout,
+      h('div', {class: 'sr-only'}, h('table', {},
+        h('caption', {text: `Opened and replied per day, last ${CHART_DAYS} days`}),
+        h('thead', {}, h('tr', {}, h('th', {text: 'Day'}), h('th', {text: 'Opened for the first time'}), h('th', {text: 'Replied'}))),
+        h('tbody', {}, days.map(day => h('tr', {}, h('td', {text: weekdayDate(day.date)}), h('td', {text: day.opened}), h('td', {text: day.replied})))))),
+      offListLine());
+  }
+
   function renderLive() {
     const all = activity();
     const total = state.data.activityTotal || all.length;
     liveList = h('div', {class: 'timeline', 'aria-live': 'polite'});
+    const onCardNow = h('p', {class: 'right-now', id: 'on-card-now', role: 'status'});
+    fillOnCardNow(onCardNow);
     const filters = h('div', {class: 'filters', role: 'group', 'aria-label': 'Show'}, Object.keys(LIVE_FILTERS).map(name => h('button', {
       class: 'filter', type: 'button', 'aria-pressed': String(state.liveFilter === name),
       onclick: event => {
@@ -1083,6 +1258,9 @@
       h('div', {class: 'view-head'},
         h('h2', {class: 'view-title', text: 'Live'}),
         h('p', {class: 'view-text', text: 'Every open, every page and every reply, newest first. This screen updates itself every 30 seconds while it is open.'})),
+      onCardNow,
+      statTiles(),
+      dayChart(),
       h('div', {class: 'export-strip'},
         h('button', {class: 'button button--primary button--small', type: 'button', onclick: openExport}, icon('download'), 'Download Excel'),
         state.data.sheetUrl ? h('a', {class: 'button button--small', href: state.data.sheetUrl, target: '_blank', rel: 'noopener'}, icon('sheet'), 'Open the Google Sheet') : null),
@@ -2210,7 +2388,7 @@
     window.addEventListener('online', pollLive);
     window.addEventListener('offline', renderUpdated);
     setInterval(pollLive, LIVE_EVERY_MS);
-    setInterval(renderUpdated, 10000);
+    setInterval(() => { renderUpdated(); refreshOnCardNow(); }, 10000);
 
     if (!demo && (!accessKey() || !endpoint())) {
       showConnect(endpoint() ? {} : {mode: 'link', message: accessKey() ? 'Almost there. Paste the web app URL from the Apps Script deployment.' : ''});

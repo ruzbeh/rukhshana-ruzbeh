@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap">
-  <link rel="stylesheet" href="dashboard.css?v=7">
+  <link rel="stylesheet" href="dashboard.css?v=8">
 </head>
 <body>
   <div class="demo-banner" id="demo-banner" hidden>Sample data · not your guests</div>
@@ -90,7 +90,7 @@
           <input id="login-password" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="200" required>
         </label>
         <button class="button button--primary" type="submit" id="login-submit">Log in</button>
-        <button class="link-button connect-switch" type="button" id="show-link-form">First time? Use the link from the sheet</button>
+        <button class="link-button connect-switch" type="button" id="show-link-form">Paste the link instead</button>
       </form>
       <form id="connect-form" class="connect-form" hidden>
         <label class="field">
@@ -104,6 +104,21 @@
         <button class="button button--primary" type="submit">Open dashboard</button>
         <button class="link-button connect-switch" type="button" id="show-login-form">I have a password</button>
       </form>
+      <section class="connect-help" aria-labelledby="connect-help-title">
+        <h2 class="connect-help-title" id="connect-help-title">First time on this phone?</h2>
+        <ol class="connect-steps">
+          <li><span>Open the RSVP sheet in Google Sheets, signed in to the Google account that owns it.</span></li>
+          <li><span>In the <b>Summary</b> tab, last row, tap the <b>Couple dashboard</b> link.
+            <span data-connect-mode="password">If this screen still asks for a password, copy the link, tap <b>Paste the link instead</b> above and paste it.</span>
+            <span data-connect-mode="link" hidden>Or copy it and paste it in the box above.</span></span></li>
+          <li><span>Once you’re in, tap <b>Set a password</b> on Overview. After that, any phone gets in by typing it here.</span></li>
+        </ol>
+        <a class="button button--small" href="https://docs.google.com/spreadsheets/" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M4.5 9.5h15M4.5 14.5h15M10 4.5v15"/></svg>
+          Open Google Sheets
+        </a>
+        <p class="connect-forgot"><b>Forgot the password?</b> On a phone that’s still logged in, go to Overview and tap Change password.</p>
+      </section>
     </div>
   </section>
 
@@ -234,6 +249,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="xlsx.js?v=2"></script>
-  <script src="dashboard.js?v=9"></script>
+  <script src="dashboard.js?v=10"></script>
 </body>
 </html>
