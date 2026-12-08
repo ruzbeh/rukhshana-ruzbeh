@@ -277,9 +277,24 @@
     const fresh = after.activity.filter(event => !known.has(eventKey(event)));
     state.freshKeys = new Set(fresh.map(eventKey));
     if (!announce || !fresh.length) return;
+    const newestReply = fresh.find(event => REPLY_KINDS.includes(event.kind) && inSide(event));
+    if (newestReply) {
+      announceReply(newestReply, fresh.length - 1);
+      return;
+    }
     const newest = fresh[0];
     toast(fresh.length === 1 ? `${linkTitle(newest.name)}: ${eventWhat(newest)}`
       : `${plural(fresh.length, 'new update')} · latest ${linkTitle(newest.name)}`);
+  }
+
+  function announceReply(event, otherUpdates) {
+    const who = event.name || event.givenName || 'A guest';
+    const more = otherUpdates ? plural(otherUpdates, 'more update') : '';
+    if (event.attending) {
+      toast(`${who} is coming`, {tone: 'yes', detail: [plural(event.partySize || 1, 'guest'), more].filter(Boolean).join(' · ')});
+    } else {
+      toast(`${who} can’t come`, {tone: 'no', detail: more});
+    }
   }
 
   // Re-rendering replaces the view, which would steal focus from a search box mid-typing; wait for the next tick instead.
@@ -337,7 +352,8 @@
     mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
     phone: '<path d="M8.6 3.9 6.4 4.4a2 2 0 0 0-1.5 2.1c.6 6.9 6 12.3 12.6 12.9a2 2 0 0 0 2.1-1.5l.5-2.2a1 1 0 0 0-.6-1.2l-3-1.2a1 1 0 0 0-1.1.3l-1.2 1.4a11 11 0 0 1-4.8-4.8l1.4-1.2a1 1 0 0 0 .3-1.1l-1.2-3a1 1 0 0 0-1.2-.6z"/>',
     sms: '<path d="M5 5.5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5v-3.5H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>',
-    back: '<path d="m15 6-6 6 6 6"/>'
+    back: '<path d="m15 6-6 6 6 6"/>',
+    sparkle: '<path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/><path d="M18.5 15.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3z"/>'
   };
 
   function icon(name) {
@@ -383,13 +399,38 @@
     return `Married ${plural(-days, 'day')}`;
   }
 
+  const CONFETTI_COLORS = ['var(--band-gold)', 'var(--band-coming)', 'var(--band-ink)', 'var(--rukhshana)', 'var(--ruzbeh)'];
+  const CONFETTI_PIECES = 14;
+
+  function confettiPiece(index) {
+    const angle = (index / CONFETTI_PIECES) * Math.PI * 2 + Math.random() * .4;
+    const distance = 34 + Math.random() * 30;
+    return h('span', {class: 'confetti', 'aria-hidden': 'true', style: [
+      `--confetti-color:${CONFETTI_COLORS[index % CONFETTI_COLORS.length]}`,
+      `--confetti-x:${Math.round(Math.cos(angle) * distance)}px`,
+      `--confetti-y:${Math.round(Math.sin(angle) * distance - 18)}px`,
+      `--confetti-turn:${Math.round(Math.random() * 540 - 270)}deg`,
+      `animation-delay:${Math.round(Math.random() * 80)}ms`].join(';')});
+  }
+
   let toastTimer = 0;
-  function toast(message) {
+  function toast(message, {tone = '', detail = ''} = {}) {
     const node = $('toast');
-    node.textContent = message;
+    node.className = `toast${tone ? ` toast--${tone}` : ''}`;
+    if (tone) {
+      node.replaceChildren(
+        h('span', {class: 'toast-icon', 'aria-hidden': 'true'}, icon(tone === 'yes' ? 'sparkle' : 'mail')),
+        h('span', {class: 'toast-text'}, h('b', {text: message}), detail ? h('small', {text: detail}) : null),
+        ...(tone === 'yes' && !reduceMotion() ? Array.from({length: CONFETTI_PIECES}, (_, index) => confettiPiece(index)) : []));
+    } else {
+      node.textContent = message;
+    }
     node.hidden = false;
+    node.style.animation = 'none';
+    void node.offsetWidth;
+    node.style.animation = '';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { node.hidden = true; }, 3200);
+    toastTimer = setTimeout(() => { node.hidden = true; }, tone ? 5000 : 3200);
   }
 
   async function copyText(text) {
@@ -459,15 +500,25 @@
 
   // ---------- frame ----------
 
+  const BROWSER_BAR = {band: {light: '#1f2430', dark: '#0c0e12'}, paper: {light: '#f2eadd', dark: '#14171d'}};
+
+  function paintBrowserBar(surface) {
+    document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
+      meta.content = BROWSER_BAR[surface][/dark/.test(meta.media) ? 'dark' : 'light'];
+    });
+  }
+
   function showApp() {
     $('connect').hidden = true;
     $('app').hidden = false;
+    paintBrowserBar('band');
   }
 
   function showConnect({mode = 'password', message = ''} = {}) {
     const byLink = mode === 'link' || !endpoint();
     $('app').hidden = true;
     $('connect').hidden = false;
+    paintBrowserBar('paper');
     $('login-form').hidden = byLink;
     $('connect-form').hidden = !byLink;
     $('connect-text').textContent = message || (byLink ? LINK_PROMPT : PASSWORD_PROMPT);
@@ -482,7 +533,8 @@
     if (!state.fetchedAt) { line.textContent = state.loading ? 'Opening the sheet…' : ''; return; }
     const when = ago(new Date(state.fetchedAt).toISOString());
     const live = state.liveOk && document.visibilityState === 'visible' && Date.now() - state.fetchedAt < LIVE_EVERY_MS * 2.5;
-    const status = state.loading && !state.quietLoading ? 'Updating…' : `updated ${when}`;
+    const narrow = window.matchMedia('(max-width: 359px)').matches;
+    const status = state.loading && !state.quietLoading ? 'Updating…' : narrow ? when : `updated ${when}`;
     line.replaceChildren(
       h('span', {class: `live-dot${live ? ' is-live' : ''}`, 'aria-hidden': 'true'}),
       h('b', {class: 'live-word', text: live ? 'Live' : navigator.onLine ? 'Paused' : 'Offline'}),
@@ -490,6 +542,7 @@
   }
 
   function renderChrome() {
+    document.body.classList.toggle('is-home', state.view === 'overview');
     $('countdown').textContent = `${countdownText()} · ${WEDDING_LABEL.replace(/^\w+ /, '')}`;
     document.querySelectorAll('.sides button').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.side === state.side));
@@ -514,6 +567,7 @@
   function render() {
     renderChrome();
     if (!state.data) {
+      $('masthead-hero').replaceChildren();
       $('main').replaceChildren(h('div', {class: 'view'}, h('div', {class: 'skeleton'}), h('div', {class: 'skeleton'})));
       return;
     }
@@ -521,11 +575,13 @@
     const view = views[state.view]();
     if (state.view !== lastRenderedView) view.classList.add('is-entering');
     lastRenderedView = state.view;
+    $('masthead-hero').replaceChildren(...(state.view === 'overview' ? [heroRing()] : []).filter(Boolean));
     $('main').replaceChildren(view);
   }
 
   function renderOffline(error) {
     renderChrome();
+    $('masthead-hero').replaceChildren();
     $('main').replaceChildren(h('div', {class: 'view'},
       h('div', {class: 'empty'},
         h('p', {class: 'empty-title', text: 'Couldn’t reach the sheet'}),
@@ -564,8 +620,8 @@
     const hasActivity = Array.isArray(state.data.activity);
     return h('div', {class: 'view'},
       passwordCard(),
-      heroCard(sum, list),
-      inviteCard(list),
+      nextUpCard(),
+      homeTiles(list),
       hasActivity ? liveCard() : null,
       landingCard(list),
       catererCard(sum),
@@ -640,25 +696,155 @@
       h('button', {class: 'link-button', type: 'button', onclick: () => { state.openedFilter = 'all'; go('opened'); }}, 'Who opened what', icon('chevron')));
   }
 
-  function heroCard(sum, list) {
+  const RING_RADIUS = 56;
+  const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+  const RING_GAP = 3;
+
+  // Each part is one dashed circle: its visible length, then a jump past the parts before it.
+  function ringParts(coming, declined, total) {
+    const length = count => (total ? (count / total) * RING_LENGTH : 0);
+    const comingLength = length(coming);
+    const declinedLength = length(declined);
+    const gap = comingLength && declinedLength ? RING_GAP : 0;
+    return {
+      coming: {visible: Math.max(0, comingLength - gap), offset: 0},
+      declined: {visible: Math.max(0, declinedLength - gap), offset: -comingLength}
+    };
+  }
+
+  function paintRingPart(circle, part) {
+    circle.setAttribute('stroke-dasharray', `${part.visible.toFixed(2)} ${RING_LENGTH.toFixed(2)}`);
+    circle.setAttribute('stroke-dashoffset', part.offset.toFixed(2));
+    circle.style.opacity = part.visible > .5 ? '1' : '0';
+  }
+
+  function ringGraphic(coming, declined, total) {
+    const holder = document.createElement('span');
+    holder.innerHTML = `<svg viewBox="0 0 132 132" aria-hidden="true">
+      <circle class="ring-track" cx="66" cy="66" r="${RING_RADIUS}"/>
+      <circle class="ring-coming" cx="66" cy="66" r="${RING_RADIUS}"/>
+      <circle class="ring-declined" cx="66" cy="66" r="${RING_RADIUS}"/></svg>`;
+    const svg = holder.firstChild;
+    const arcs = {coming: svg.querySelector('.ring-coming'), declined: svg.querySelector('.ring-declined')};
+    const target = ringParts(coming, declined, total);
+    const shown = state.liveShown.ring;
+    const start = shown ? ringParts(shown.coming, shown.declined, shown.total) : ringParts(0, 0, total);
+    const animate = !reduceMotion() && JSON.stringify(start) !== JSON.stringify(target);
+    Object.keys(arcs).forEach(name => paintRingPart(arcs[name], animate ? start[name] : target[name]));
+    if (animate) requestAnimationFrame(() => requestAnimationFrame(() => Object.keys(arcs).forEach(name => paintRingPart(arcs[name], target[name]))));
+    state.liveShown.ring = {coming, declined, total};
+    return svg;
+  }
+
+  function heroRing() {
+    const list = invitations();
+    if (!list.length && !replies().length && !openedElsewhere().length) return null;
+    const sum = totals();
     const coming = list.filter(item => item.replied && item.attending).length;
     const declined = list.filter(item => item.replied && !item.attending).length;
     const waiting = list.length - coming - declined;
-    const share = count => `${list.length ? (count / list.length) * 100 : 0}%`;
     const percent = list.length ? Math.round((sum.replied / list.length) * 100) : 0;
-    return h('section', {class: 'card'},
-      h('p', {class: 'label', text: 'Guests coming'}),
-      h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(sum.guests)}),
-        h('span', {class: 'big-unit', text: sum.guests === 1 ? 'guest' : 'guests'})),
-      h('p', {class: 'sub', text: householdsLine(sum)}),
-      h('div', {class: 'progress', role: 'img', 'aria-label': `${coming} coming, ${declined} can’t come, ${waiting} waiting`},
-        h('span', {class: 'coming', style: `width:${share(coming)}`}),
-        h('span', {class: 'declined', style: `width:${share(declined)}`})),
-      h('ul', {class: 'legend'},
-        h('li', {}, h('i', {class: 'dot dot--coming'}), h('b', {text: coming}), 'coming'),
-        h('li', {}, h('i', {class: 'dot dot--declined'}), h('b', {text: declined}), 'can’t come'),
-        h('li', {}, h('i', {class: 'dot dot--waiting'}), h('b', {text: waiting}), 'waiting')),
-      h('p', {class: 'fine', text: `${numberFormat.format(sum.replied)} of ${plural(list.length, 'invitation')} replied · ${percent}%`}));
+    const offListHouseholds = replies().filter(reply => !reply.onList).length;
+    const showOffList = () => { state.replyFilter = 'offList'; state.replyQuery = ''; go('replies'); };
+    return h('section', {class: 'hero-ring', 'aria-label': 'Replies so far'},
+      h('div', {class: 'ring'},
+        ringGraphic(coming, declined, list.length),
+        h('div', {class: 'ring-center'},
+          h('span', {class: 'ring-number'}, countingNumber('heroGuests', sum.guests)),
+          h('span', {class: 'ring-label', text: sum.guests === 1 ? 'guest coming' : 'guests coming'}))),
+      h('div', {class: 'hero-legend'},
+        h('p', {class: 'hero-legend-title', text: `Your invite list · ${numberFormat.format(list.length)}`}),
+        h('ul', {},
+          h('li', {}, h('i', {class: 'ring-key ring-key--coming'}), h('b', {text: numberFormat.format(coming)}), 'coming'),
+          h('li', {}, h('i', {class: 'ring-key ring-key--declined'}), h('b', {text: numberFormat.format(declined)}), 'can’t come'),
+          h('li', {}, h('i', {class: 'ring-key ring-key--waiting'}), h('b', {text: numberFormat.format(waiting)}), 'waiting')),
+        offListHouseholds ? h('button', {class: 'link-button hero-more', type: 'button', onclick: showOffList},
+          `+${plural(offListHouseholds, 'reply', 'replies')} from other links`, icon('chevron')) : null),
+      h('p', {class: 'hero-fine'}, list.length
+        ? `${numberFormat.format(sum.replied)} of ${plural(list.length, 'invitation')} replied · ${percent}%`
+        : h('button', {class: 'link-button', type: 'button', onclick: () => go('send')}, 'Upload your guest list to see who’s left', icon('chevron'))));
+  }
+
+  const REMIND_AGAIN_AFTER_MS = 2 * 86400000;
+  const UNOPENED_NUDGE_AFTER_MS = 3 * 86400000;
+  const olderThan = (iso, ms) => Boolean(iso) && Date.now() - Date.parse(iso) > ms;
+
+  function nextUp(title, text, ...actions) {
+    return h('section', {class: 'card next-up'},
+      h('p', {class: 'label', text: 'Next up'}),
+      h('p', {class: 'next-up-title', text: title}),
+      text ? h('p', {class: 'next-up-text', text}) : null,
+      h('div', {class: 'next-up-actions'}, actions));
+  }
+
+  function nextUpCard() {
+    const list = invitations();
+    const notInvited = list.filter(item => !invitedAt(item));
+    if (notInvited.length) {
+      return nextUp(`${plural(notInvited.length, 'invitation')} not sent yet`, 'Send them by email, WhatsApp, SMS or a call.',
+        h('button', {class: 'button button--primary button--small', type: 'button', onclick: () => go('send')}, 'Send invitations'));
+    }
+    const quiet = list.filter(item => item.seen && !item.replied && !(item.remindedAt && !olderThan(item.remindedAt, REMIND_AGAIN_AFTER_MS)))
+      .sort((a, b) => String(a.seen.lastAt).localeCompare(String(b.seen.lastAt)));
+    if (quiet.length) {
+      const longest = quiet[0];
+      const number = whatsappNumber(longest.phone);
+      const seeAll = h('button', {class: 'link-button', type: 'button', onclick: () => go('waiting')}, quiet.length > 1 ? `See all ${numberFormat.format(quiet.length)}` : 'Waiting list', icon('chevron'));
+      return nextUp(`${plural(quiet.length, 'invitation')} opened, no reply yet`,
+        `Waiting longest: ${longest.name}, opened ${ago(longest.seen.lastAt)}.`,
+        number ? h('a', {
+          class: 'button button--whatsapp button--small',
+          href: `https://wa.me/${number}?text=${encodeURIComponent(reminderText(longest))}`,
+          target: '_blank',
+          rel: 'noopener',
+          onclick: () => markReminded(longest, renderKeepingPlace)
+        }, icon('chat'), 'Remind on WhatsApp') : null,
+        seeAll);
+    }
+    const unopened = list.filter(item => !item.seen && !item.replied && olderThan(invitedAt(item), UNOPENED_NUDGE_AFTER_MS));
+    if (unopened.length) {
+      return nextUp(`${plural(unopened.length, 'invitation')} not opened yet`, 'Invited more than 3 days ago. A call or a nudge may help.',
+        h('button', {class: 'button button--small', type: 'button', onclick: () => { state.openedFilter = 'unopened'; state.openedQuery = ''; go('opened'); }}, 'See who'));
+    }
+    const toThank = gifts().filter(gift => !gift.thankedAt);
+    if (toThank.length) {
+      return nextUp(`${plural(toThank.length, 'thank-you')} to write`, '',
+        h('button', {class: 'button button--small', type: 'button', onclick: () => { state.giftFilter = 'open'; go('gifts'); }}, 'Open gifts'));
+    }
+    return null;
+  }
+
+  function homeTile(key, label, value, total, chip, open) {
+    const chipText = chip ? `, ${chip.textContent}` : '';
+    return h('button', {class: 'stat-tile', type: 'button', onclick: open,
+      'aria-label': `${label}: ${numberFormat.format(value)}${total != null ? ` of ${numberFormat.format(total)}` : ''}${chipText}`},
+      h('span', {class: 'stat-label', text: label}),
+      h('span', {class: 'stat-value'}, countingNumber(key, value)[0], total != null ? h('span', {class: 'stat-of', text: `/${numberFormat.format(total)}`}) : null),
+      chip ? h('span', {class: 'stat-sub'}, chip) : null);
+  }
+
+  function homeTiles(list) {
+    if (!list.length) return null;
+    const numbers = liveNumbers();
+    return h('div', {class: 'stat-tiles stat-tiles--home'},
+      homeTile('homeInvited', 'Invited', numbers.invited, numbers.total, todayChip(numbers.sentToday, `${numberFormat.format(numbers.sentToday)} today`), () => go('send')),
+      homeTile('homeOpened', 'Opened', numbers.opened, null, todayChip(numbers.openedToday, `+${numberFormat.format(numbers.openedToday)} today`), () => { state.openedFilter = 'all'; go('opened'); }),
+      homeTile('homeReplied', 'Replied', numbers.replied, null, todayChip(numbers.repliedToday, `+${numberFormat.format(numbers.repliedToday)} today`), () => { state.replyFilter = 'all'; go('replies'); }));
+  }
+
+  const NAME_FILLER = /^(the|family|mr|mrs|ms|dr)$/i;
+
+  function initials(name) {
+    const words = String(name || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(word => word && !NAME_FILLER.test(word));
+    if (!words.length) return '?';
+    if (words.length === 1) return Array.from(words[0]).slice(0, 2).join('').toUpperCase();
+    const last = words[words.length - 1];
+    const tail = /^\d+$/.test(last) ? last.slice(0, 2) : Array.from(last)[0];
+    return (Array.from(words[0])[0] + tail).toUpperCase();
+  }
+
+  function avatar(name, side) {
+    return h('span', {class: `avatar avatar--${side || 'unassigned'}`, 'aria-hidden': 'true', text: initials(name)});
   }
 
   function householdsLine(sum) {
@@ -710,7 +896,9 @@
             h('td', {text: numberFormat.format(sum.guests)}));
           if (side !== 'unassigned') row.addEventListener('click', () => setSide(side));
           return row;
-        }))));
+        }))),
+      state.data.replies.some(reply => !reply.onList)
+        ? h('p', {class: 'fine', text: 'Replied counts your invite list. Coming counts every reply, including links not on your list.'}) : null);
   }
 
   function replyStatus(reply) {
@@ -726,6 +914,7 @@
       h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'Latest replies'})),
       h('ul', {class: 'mini-list'}, latest.map(reply => h('li', {},
         h('button', {class: 'mini-row', type: 'button', onclick: () => { state.replyFilter = 'all'; state.replyQuery = reply.name; go('replies'); }},
+          avatar(reply.onList ? reply.invitation : reply.name, reply.side),
           h('span', {class: 'grow'}, h('span', {class: 'name', text: reply.onList ? reply.invitation : reply.name}),
             h('span', {class: 'when', text: ago(reply.updatedAt)})),
           replyStatus(reply))))),
@@ -816,7 +1005,7 @@
       }}, icon('copy'), number ? 'Copy' : 'Copy reminder'));
     }
     item = h('li', {class: 'item'},
-      h('p', {class: 'item-name', text: invitation.name}),
+      h('div', {class: 'item-who'}, avatar(invitation.name, invitation.side), h('p', {class: 'item-name', text: invitation.name})),
       h('p', {class: 'item-meta'},
         state.side === 'all' ? sideTag(invitation.side) : null,
         invitation.phone ? h('span', {text: invitation.phone}) : h('span', {text: 'No phone'}),
@@ -887,7 +1076,7 @@
       : seen ? h('span', {class: 'chip chip--alert', text: 'Opened'})
         : h('span', {class: 'chip chip--quiet', text: 'Not opened'});
     return h('li', {class: 'item'},
-      h('div', {class: 'item-top'}, h('p', {class: 'item-name', text: linkTitle(row.name)}), status),
+      h('div', {class: 'item-top'}, h('div', {class: 'item-who'}, avatar(row.name, row.side), h('p', {class: 'item-name', text: linkTitle(row.name)})), status),
       h('p', {class: 'item-meta'},
         state.side === 'all' ? sideTag(row.side) : null,
         seen ? h('span', {class: 'opened', text: `Opened ${ago(seen.lastAt)}`}) : h('span', {text: row.remindedAt ? `Reminded ${ago(row.remindedAt)}` : 'Link not opened yet'}),
@@ -924,10 +1113,11 @@
     }, OPENED_FILTERS[name].label, h('b', {text: all.filter(OPENED_FILTERS[name].test).length})))) : null;
     const title = listed.length ? `${numberFormat.format(openedCount)} of ${plural(listed.length, 'invitation')} opened`
       : all.length ? `${plural(all.length, 'link')} opened` : 'Opened';
+    const offListCount = listed.length ? all.filter(row => row.offList).length : 0;
     const view = h('div', {class: 'view'},
       h('div', {class: 'view-head'},
         h('h2', {class: 'view-title', text: title}),
-        h('p', {class: 'view-text', text: 'Who opened their card and how far they got. Opens from this browser aren’t counted.'})),
+        h('p', {class: 'view-text', text: `${offListCount ? `Plus ${plural(offListCount, 'link')} not on your list, shown below too. ` : ''}Who opened their card and how far they got. Opens from this browser aren’t counted.`})),
       h('div', {class: 'tools'},
         all.length > 6 || state.openedQuery ? searchBox(state.openedQuery, 'Search names', value => { state.openedQuery = value; renderOpenedList(); }) : null,
         filters),
@@ -1137,16 +1327,20 @@
     requestAnimationFrame(step);
   }
 
-  function statTile(key, label, value, ...sub) {
+  function countingNumber(key, value) {
     const shown = state.liveShown[key];
     const start = shown == null ? 0 : shown;
     const animate = start !== value && !reduceMotion();
     const digits = h('span', {'aria-hidden': 'true', text: numberFormat.format(animate ? start : value)});
     if (animate) countUp(digits, start, value);
     state.liveShown[key] = value;
+    return [digits, h('span', {class: 'sr-only', text: numberFormat.format(value)})];
+  }
+
+  function statTile(key, label, value, ...sub) {
     return h('div', {class: 'stat-tile'},
       h('p', {class: 'stat-label', text: label}),
-      h('p', {class: 'stat-value'}, digits, h('span', {class: 'sr-only', text: numberFormat.format(value)})),
+      h('p', {class: 'stat-value'}, countingNumber(key, value)),
       h('p', {class: 'stat-sub'}, ...sub));
   }
 
@@ -1507,18 +1701,6 @@
       invited: list.filter(item => invitedAt(item)).length,
       unreachable: list.filter(item => !item.email && !whatsappNumber(item.phone)).length
     };
-  }
-
-  function inviteCard(list) {
-    const count = sendCounts(list);
-    if (!count.total) return null;
-    return h('section', {class: 'card'},
-      h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'Invitations sent'})),
-      h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.invited)}),
-        h('span', {class: 'big-unit', text: `of ${plural(count.total, 'invitation')}`})),
-      h('p', {class: 'fine', text: `Email ${numberFormat.format(count.emailed)} of ${numberFormat.format(count.withEmail)} · WhatsApp ${numberFormat.format(count.whatsapped)} · SMS ${numberFormat.format(count.texted)} · Calls ${numberFormat.format(count.called)}`}),
-      h('button', {class: 'link-button', type: 'button', onclick: () => go('send')},
-        count.invited < count.total ? 'Send invitations' : 'Guest list and sending', icon('chevron')));
   }
 
   function renderSend() {
@@ -2016,7 +2198,7 @@
     const title = reply.onList ? reply.invitation : reply.name;
     const changed = reply.submissions > 1 ? `changed ${reply.submissions === 2 ? 'once' : `${reply.submissions - 1} times`}` : '';
     return h('li', {class: 'item'},
-      h('div', {class: 'item-top'}, h('p', {class: 'item-name', text: title}), replyStatus(reply)),
+      h('div', {class: 'item-top'}, h('div', {class: 'item-who'}, avatar(title, reply.side), h('p', {class: 'item-name', text: title})), replyStatus(reply)),
       h('p', {class: 'item-meta'},
         state.side === 'all' ? sideTag(reply.side) : null,
         h('span', {text: `Replied ${ago(reply.updatedAt)}`}),

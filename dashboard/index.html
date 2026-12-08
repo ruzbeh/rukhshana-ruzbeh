@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f5efe5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#f2eadd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#14171d" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Our wedding">
@@ -16,28 +16,28 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap">
-  <link rel="stylesheet" href="dashboard.css?v=8">
+  <link rel="stylesheet" href="dashboard.css?v=9">
 </head>
 <body>
   <div class="demo-banner" id="demo-banner" hidden>Sample data · not your guests</div>
 
   <div class="shell" id="app" hidden>
     <header class="masthead">
-      <div class="masthead-row">
-        <div>
-          <p class="countdown" id="countdown"></p>
-          <h1 class="couple">Ruzbeh <span class="amp">&amp;</span> Rukhshana</h1>
-        </div>
+      <div class="masthead-bar">
+        <span class="monogram" aria-hidden="true">R<i>&amp;</i>R</span>
+        <p class="updated" id="updated" aria-live="polite"></p>
+        <button class="pill-button" id="export" type="button" aria-label="Download everything as Excel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19.5h14"/></svg><span class="pill-word">Excel</span>
+        </button>
         <button class="icon-button" id="refresh" type="button" aria-label="Refresh from the sheet">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.8h-4.8"/></svg>
         </button>
       </div>
-      <div class="status-row">
-        <p class="updated" id="updated" aria-live="polite"></p>
-        <button class="pill-button" id="export" type="button" aria-label="Download everything as Excel">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19.5h14"/></svg>Excel
-        </button>
+      <div class="masthead-title">
+        <p class="countdown" id="countdown"></p>
+        <h1 class="couple">Ruzbeh <span class="amp">&amp;</span> Rukhshana</h1>
       </div>
+      <div class="masthead-hero" id="masthead-hero"></div>
     </header>
 
     <div class="sides-bar">
@@ -249,6 +249,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="xlsx.js?v=2"></script>
-  <script src="dashboard.js?v=10"></script>
+  <script src="dashboard.js?v=11"></script>
 </body>
 </html>
