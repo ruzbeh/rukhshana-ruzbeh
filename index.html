@@ -17,7 +17,19 @@
   <meta name="twitter:card" content="summary_large_image">
   <title>Rukhshana &amp; Ruzbeh</title>
   <link rel="icon" href="data:,">
-    <link rel="preload" href="assets/fonts/EBGaramond.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    #card-loader{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:#f4ebe2;transition:opacity .8s ease,visibility .8s}
+    #card-loader.is-loaded{opacity:0;visibility:hidden;pointer-events:none}
+    .loader-note{display:flex;flex-direction:column;align-items:center;gap:20px;padding:48px 40px 36px;border:1px solid #d4b978;border-radius:6px;background:#faf6ef;box-shadow:0 2px 24px rgba(180,150,100,.12)}
+    .loader-seal{width:72px;height:72px;border-radius:50%;background:radial-gradient(circle at 38% 36%,#ecd285,#c8952f 60%,#94661c);display:flex;align-items:center;justify-content:center;font:italic 600 15px Georgia,'Times New Roman',serif;color:#faf6ef;letter-spacing:2px;text-shadow:0 1px 2px rgba(80,50,10,.4);box-shadow:0 2px 8px rgba(160,120,50,.3);animation:seal-glow 2s ease-in-out infinite}
+    .loader-text{margin:0;font:italic 14px/1.5 Georgia,'Times New Roman',serif;color:#8a7a62;letter-spacing:.3px}
+    .loader-dots span{display:inline-block;width:4px;height:4px;margin:0 3px;border-radius:50%;background:#c8952f;opacity:.3;animation:dot-pulse 1.4s ease-in-out infinite}
+    .loader-dots span:nth-child(2){animation-delay:.2s}
+    .loader-dots span:nth-child(3){animation-delay:.4s}
+    @keyframes seal-glow{0%,100%{box-shadow:0 2px 8px rgba(160,120,50,.3)}50%{box-shadow:0 2px 20px rgba(200,149,47,.5)}}
+    @keyframes dot-pulse{0%,100%{opacity:.3;transform:scale(1)}50%{opacity:1;transform:scale(1.4)}}
+  </style>
+  <link rel="preload" href="assets/fonts/EBGaramond.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/EBGaramond-Italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/art/bluebird/cover.webp?v=flowers-2" as="image">
   <link rel="stylesheet" href="styles.css?v=bluebird-4">
@@ -34,6 +46,14 @@
   <script src="bird-deck.js?v=deck-dec7-1" defer></script>
 </head>
 <body class="is-sealed theme-bluebird" data-handover="off" data-page-guide="off">
+
+  <div id="card-loader" aria-hidden="true">
+    <div class="loader-note">
+      <div class="loader-seal">R · R</div>
+      <p class="loader-text">Your invitation is on its way</p>
+      <p class="loader-dots" aria-hidden="true"><span></span><span></span><span></span></p>
+    </div>
+  </div>
 
   <div class="table" aria-hidden="true"></div>
 

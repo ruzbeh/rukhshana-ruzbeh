@@ -19,6 +19,8 @@
   const coverLoaded = coverArt.map(source => new Promise(resolve => { const probe = new Image(); probe.onload = probe.onerror = resolve; probe.src = source; }));
   Promise.race([Promise.all(coverLoaded), new Promise(resolve => setTimeout(resolve, 8000))]).then(() => {
     body.classList.add('cover-ready');
+    const loader = document.getElementById('card-loader');
+    if (loader) { loader.classList.add('is-loaded'); setTimeout(() => loader.remove(), 1000); }
     const film = document.getElementById('env-film');
     if (film && !reducedMotion.matches) { film.preload = 'auto'; film.load(); }
   });
