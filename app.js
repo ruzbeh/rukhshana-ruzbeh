@@ -23,6 +23,8 @@
     if (loader) { loader.classList.add('is-loaded'); setTimeout(() => loader.remove(), 1000); }
     const film = document.getElementById('env-film');
     if (film && !reducedMotion.matches) { film.preload = 'auto'; film.load(); }
+    setTimeout(() => { score.preload = 'auto'; storyVideo.preload = 'auto'; }, 2000);
+    document.querySelectorAll('.book img[data-src]:not([src])').forEach(img => { img.src = img.dataset.src; });
   });
   const sealed = $('sealed');
   const envelope = $('envelope');
@@ -637,7 +639,7 @@
   chooseStoryLayout();
   window.addEventListener('resize', () => { if (state !== 'film') chooseStoryLayout(); });
 
-  window.addEventListener('load', () => { score.preload = 'auto'; storyVideo.preload = 'auto'; }, {once: true});
+  window.addEventListener('load', () => { if (storyVideo.preload !== 'auto') { score.preload = 'auto'; storyVideo.preload = 'auto'; } }, {once: true});
   function warmUpVideo() {
     storyVideo.muted = true;
     const attempt = storyVideo.play();
