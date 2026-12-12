@@ -2,10 +2,10 @@
 // above the card: it flies in after the film, and on every page turn it takes off from its perch and flies to the next
 // page's perch while the page turns underneath.
 // The rule (owner: "left to right was only good, reverse again is bad"): the bird always faces the way it flies, and it
-// turns round only while sitting (a hop-turn), never in mid-air.
-// Page 3 (once per opening): the bird keeps flying left from wherever it was, takes the pink flower off the top-left
-// vine in passing, dives and lands on the flowers left of the ses, hops round, flies right over the ses shedding the
-// petals onto the tray, and settles on the tray rim. Coming back to page 3 later it just flies to that rim.
+// turns round only while sitting (a hop-turn) or out of sight off the card, never in mid-air.
+// Page 3 (once per opening): facing right the whole way, the bird flies in from the left, plucks the large pink flower
+// off the top-left vine by its stem, swoops down past the flowers left of the ses, sheds the petals onto the tray and
+// settles on the tray rim. Coming back to page 3 later it just flies to that rim.
 // Everything runs on the Web Animations API, so tests can pause and seek it with document.getAnimations().
 (() => {
   const stage = document.getElementById('stage');
@@ -31,7 +31,7 @@
   const bird = document.createElement('span');
   bird.className = 'deck-bird';
   bird.setAttribute('aria-hidden', 'true');
-  bird.innerHTML = `<span class="deck-bird-body"><img src="${ART}env-bird.webp?v=bigbird-1" alt="" draggable="false"><span class="bird-flight"></span><span class="bird-land"></span><img class="deck-bird-bloom" src="${ART}vine-flower.webp?v=pluck-2" alt="" draggable="false"></span>`;
+  bird.innerHTML = `<span class="deck-bird-body"><img src="${ART}env-bird.webp?v=bigbird-1" alt="" draggable="false"><span class="bird-flight"></span><span class="bird-land"></span><img class="deck-bird-bloom" src="${ART}vine-flower-left-held.webp?v=held-1" alt="" draggable="false"></span>`;
   stage.append(bird);
   const body = bird.firstElementChild;
   const [perchedArt, wings, landPoses, bloom] = body.children;
@@ -89,6 +89,8 @@
   const lerp = (a, b, t) => ({x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t});
   const easeInOut = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
   const easeOut = t => 1 - (1 - t) * (1 - t);
+  // moving at the start and the end (unlike easeInOut), slowing down by `slowdown` across the segment
+  const easeAcross = slowdown => t => t + slowdown * t * (1 - t);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
   // One flight between perches: optional take-off (with a turn on the perch if the bird must face the other way), a
@@ -160,15 +162,11 @@
   }
 
   // ---------- page 3: the flower visit ----------
-  // The bird comes in from the left at the height of "Blessings", rises to the pink bougainvillea top right, takes its
-  // left-most bloom, and dives down to the flowers at the left of the ses. The larger top-left flower is decoration only.
-  const BLOOM = {left: 77.885, top: 6.512, width: 6.19, height: 4.872};   // make_vine_pluck.py vine-pluck.json "bloom"
-  const BLOOM_GRIP = {x: 0.70, y: 0.42};                                  // where the bill closes, fraction of the bloom
-  const FLOWER_GRIP = {x: BLOOM.left + BLOOM_GRIP.x * BLOOM.width, y: BLOOM.top + BLOOM_GRIP.y * BLOOM.height};
-  const CARRIED_CENTRE = {x: (0.5 - (1 - BLOOM_GRIP.x)) * BLOOM.width, y: (0.5 - BLOOM_GRIP.y) * BLOOM.height};
-  const ENTRY = {x: -16, y: 24.5};                  // toes off the left edge, level with "Blessings"
-  const TWIG = {x: 90.6, y: 12.4};                  // stem right of the bloom where the bird lands and turns round
-  const SPRAY = {x: 15.0, y: 76.0};                 // the flowers left of the ses, where the bird turns round
+  // The painted top-left flower is covered by vine-gap-left; a copy grown 1.7 times about its stem (.vine-bloom-left)
+  // hangs there instead, and the bird takes it by that stem. Stem in card % (frame px 178, 224), width = 4.32% x 1.7,
+  // grip = the stem as a fraction of the flower, ratio = height / width of vine-flower-left.webp (67 x 70).
+  const HELD = {stem: {x: 11.477, y: 10.2}, width: 7.344, grip: {x: 0.194, y: 0.257}, ratio: 70 / 67};
+  const ENTRY = {x: -16, y: 19};                    // toes off the left edge, just below the flower
   const DRIFT = {from: 31, to: 63, y: 64, slope: 0.04};
   const PETALS = [   // sprite, width % of the card, landing on the tray (card %), in shedding order (left to right)
     ['throw-bract-front', 2.4, 34, 84], ['throw-pair-front', 3.2, 38, 87], ['throw-bract-curled', 2.3, 42, 83.5],
@@ -177,10 +175,10 @@
     ['throw-bract-curled', 2.5, 68, 87.5], ['throw-pair-front', 2.9, 71, 83], ['throw-bract-front', 2.4, 66, 81.5],
   ];
   const SHED = {after: 120, every: 75, fall: 720};
-  let petals = [], pageAnimations = [], visit = null, visited3 = false, bloomGaps = [];
+  let petals = [], pageAnimations = [], visit = null, visited3 = false, vineBloom = null;
   if (families) {
     const frame = families.querySelector('.print-frame');
-    const vineBloom = document.createElement('span');
+    vineBloom = document.createElement('span');
     vineBloom.className = 'vine-bloom-left';
     vineBloom.innerHTML = `<img src="${ART}vine-flower-left.webp?v=left-1" alt="" draggable="false">`;
     frame.after(vineBloom);
@@ -190,15 +188,9 @@
       gap.src = `${ART}vine-gap-left${name === 'groom' ? '-groom' : ''}.webp?v=left-1`;
       gap.alt = ''; gap.draggable = false;
       frame.after(gap);
-      const bloomGap = document.createElement('img');
-      bloomGap.className = `vine-gap-right vine-gap-right--${name}`;
-      bloomGap.src = `${ART}vine-gap${name === 'groom' ? '-groom' : ''}.webp?v=pluck-2`;
-      bloomGap.alt = ''; bloomGap.draggable = false;
-      frame.after(bloomGap);
-      bloomGaps.push(bloomGap);
     }
   }
-  const showBloomGap = shown => bloomGaps.forEach(gap => { gap.style.opacity = shown ? '1' : '0'; });
+  const showPlucked = plucked => { if (vineBloom) vineBloom.style.opacity = plucked ? '0' : '1'; };
 
   // how much of the bird shows: it fades out beyond the card's sides, so a turn made off the card is never seen
   const shownAt = toes => clamp(1 - Math.max(-2 - toes.x, toes.x - 102, 0) / 10, 0, 1);
@@ -206,11 +198,14 @@
   // The whole visit as a function of time: where the toes are, which way it faces, which picture shows.
   function planVisit(start) {
     const bill = billOffset();
-    const pluck = {x: FLOWER_GRIP.x + bill.x, y: FLOWER_GRIP.y + bill.y};   // toes while the bill is on the bloom, facing left
+    const pluck = {x: HELD.stem.x - bill.x, y: HELD.stem.y + bill.y};   // toes while the bill is on the stem, facing right
+    const {card} = size();
+    const heldHeight = HELD.width * HELD.ratio * card.w / card.h;
+    const carriedCentre = {x: (0.5 - HELD.grip.x) * HELD.width, y: (0.5 - HELD.grip.y) * heldHeight};
     const segments = [];
     let t = 0;
     const add = (duration, state) => { segments.push({from: t, to: t + duration, state}); t += duration; };
-    const hop = (toes, from, to, lift = 0.9) => k => ({toes: {x: toes.x, y: toes.y - lift * Math.sin(k * Math.PI)}, facing: from === to ? to : (k < 0.5 ? from : to), pose: 'perched', nose: 0});
+    const hop = (toes, facing, lift = 0.9) => k => ({toes: {x: toes.x, y: toes.y - lift * Math.sin(k * Math.PI)}, facing, pose: 'perched', nose: 0});
     const wingFrame = {pose: 'flight'};
     const land = (from, perch, facing, extra = {}) => k => {
       const ms = k * 350;
@@ -221,42 +216,25 @@
 
     if (!start.offCard) {
       // leave the card the way it is facing; it comes back in from the left once it is out of sight
-      if (start.perched) add(140, hop(start.toes, start.facing, start.facing));
+      if (start.perched) add(140, hop(start.toes, start.facing));
       const exit = start.facing === 1 ? {x: 116, y: start.toes.y - 10} : {x: ENTRY.x, y: Math.min(start.toes.y - 10, 30)};
       const away = [start.toes, {x: lerp(start.toes, exit, 0.35).x, y: start.toes.y - 6}, {x: lerp(start.toes, exit, 0.7).x, y: exit.y - 2}, exit];
       add(clamp(Math.abs(exit.x - start.toes.x) * 9, 450, 950), k => ({...wingFrame, toes: bezier(away, easeInOut(k)), facing: start.facing, nose: -8 * Math.sin(k * Math.PI)}));
       add(220, () => ({...wingFrame, toes: ENTRY, facing: 1, nose: 0, hidden: true}));
     }
-    const approach = {x: TWIG.x - 2.6, y: TWIG.y - 1.6};
-    const rise = [ENTRY, {x: 24, y: ENTRY.y}, {x: 56, y: 19}, approach];
-    add(1500, k => ({...wingFrame, toes: bezier(rise, easeInOut(k)), facing: 1, nose: -7 * Math.sin(k * Math.PI)}));
-    add(350, land(approach, TWIG, 1));
-    add(300, () => ({toes: TWIG, facing: 1, pose: 'perched', nose: 0}));
-    add(160, hop(TWIG, 1, -1));
-    add(240, () => ({toes: TWIG, facing: -1, pose: 'perched', nose: 0}));
-    const reach = [TWIG, {x: TWIG.x - 1, y: TWIG.y - 1.4}, {x: pluck.x + 1.4, y: pluck.y - 1}, pluck];
-    add(360, k => ({...wingFrame, toes: bezier(reach, easeInOut(k)), facing: -1, nose: 0}));
+    const approach = [ENTRY, {x: -6, y: ENTRY.y - 0.6}, {x: pluck.x - 6, y: pluck.y + 0.4}, pluck];
+    add(800, k => ({...wingFrame, toes: bezier(approach, easeOut(k)), facing: 1, nose: -6 * Math.sin(k * Math.PI)}));
     const hoverStart = t;
     add(700, k => {
       const ms = k * 700;
       let tug = 0;
       for (const tugAt of [200, 400]) if (ms >= tugAt && ms < tugAt + 140) tug = Math.sin((ms - tugAt) / 140 * Math.PI);
-      return {...wingFrame, toes: {x: pluck.x + 0.7 * tug, y: pluck.y + 0.35 * Math.sin(ms / 90)}, facing: -1, nose: tug ? 4 : 0, bloom: ms >= 500};
+      return {...wingFrame, toes: {x: pluck.x - 0.7 * tug, y: pluck.y + 0.35 * Math.sin(ms / 90)}, facing: 1, nose: tug ? 4 : 0, bloom: ms >= 500};
     });
     const detach = hoverStart + 500;
-    const dive = [pluck, {x: 66, y: 30}, {x: SPRAY.x + 11, y: 56}, {x: SPRAY.x + 0.9, y: 68.5}];
-    add(1150, k => {
-      const e = easeInOut(k);
-      return {...wingFrame, toes: bezier(dive, e), facing: -1, nose: 24 * Math.sin(Math.min(1, e * 1.3) * Math.PI) * (1 - e * 0.6), bloom: true};
-    });
-    add(350, land(dive[3], SPRAY, -1, {bloom: true}));
-    add(400, () => ({toes: SPRAY, facing: -1, pose: 'perched', nose: 0, bloom: true}));
-    add(160, k => ({...hop(SPRAY, -1, 1)(k), bloom: true}));
-    add(290, () => ({toes: SPRAY, facing: 1, pose: 'perched', nose: 0, bloom: true}));
-    add(120, k => ({...hop(SPRAY, 1, 1)(k), bloom: true}));
     const driftAt = x => ({x, y: DRIFT.y + (x - DRIFT.from) * DRIFT.slope});
-    const lift = [SPRAY, {x: 21, y: 66}, {x: 26, y: DRIFT.y}, driftAt(DRIFT.from)];
-    add(480, k => ({...wingFrame, toes: bezier(lift, easeInOut(k)), facing: 1, nose: -8 * Math.sin(k * Math.PI), bloom: true}));
+    const swoop = [pluck, {x: pluck.x + 9, y: pluck.y + 8}, {x: 22, y: 52}, driftAt(DRIFT.from)];
+    add(1100, k => ({...wingFrame, toes: bezier(swoop, easeAcross(0.27)(k)), facing: 1, nose: 20 * Math.sin(Math.min(1, k * 1.3) * Math.PI) * (1 - 0.6 * k), bloom: true}));
     const driftStart = t, driftLength = 1050;
     const lastRelease = SHED.after + (PETALS.length - 1) * SHED.every;
     // owner 4 Dec: the flower shakes while it sprinkles. It swings in the bill every two petals, each petal comes loose
@@ -271,7 +249,7 @@
         shake: shaking * (18 * Math.sin(swing) + 4 * Math.sin(2.3 * swing)), bloomScale: 1 - 0.45 * emptied};
     });
     const glide = [driftAt(DRIFT.to), {x: 67, y: 66}, {x: 71.5, y: 72}, {x: 73.2, y: 76.8}];
-    add(450, k => ({...wingFrame, toes: bezier(glide, easeInOut(k)), facing: 1, nose: 12 * Math.sin(k * Math.PI)}));
+    add(450, k => ({...wingFrame, toes: bezier(glide, easeAcross(0.1)(k)), facing: 1, nose: 12 * Math.sin(k * Math.PI)}));
     add(350, land(glide[3], PERCHES[3], 1));
     add(1, () => ({toes: PERCHES[3], facing: 1, pose: 'perched', nose: 0}));
     const total = t;
@@ -284,7 +262,7 @@
     const releases = PETALS.map((_, i) => {
       const ms = driftStart + SHED.after + i * SHED.every;
       const {toes, bloomScale} = stateAt(ms);
-      return {ms, from: {x: toes.x + bill.x + CARRIED_CENTRE.x * bloomScale, y: toes.y - bill.y + CARRIED_CENTRE.y * bloomScale}};
+      return {ms, from: {x: toes.x + bill.x + carriedCentre.x * bloomScale, y: toes.y - bill.y + carriedCentre.y * bloomScale}};
     });
     return {total, stateAt, detach, releases};
   }
@@ -318,7 +296,7 @@
   function page3Finished() {
     pageAnimations.forEach(animation => animation.cancel());
     pageAnimations = [];
-    showBloomGap(true);
+    showPlucked(true);
     makePetals();
     petals.forEach((petal, i) => {
       const last = petalFrames(i, {from: {x: PETALS[i][2], y: PETALS[i][3]}}).at(-1);
@@ -329,7 +307,7 @@
   function page3Reset() {
     pageAnimations.forEach(animation => animation.cancel());
     pageAnimations = [];
-    showBloomGap(false);
+    showPlucked(false);
     petals.forEach(petal => petal.remove());
     petals = [];
     visited3 = false;
@@ -342,7 +320,7 @@
     else start = {toes: ENTRY, facing: 1, perched: false, offCard: true};
     stopAll();
     const plan = planVisit(start);
-    const frames = {bird: [], shown: [], body: [], perched: [], wings: [], land: [], bloom: [], bloomSwing: [], gap: []};
+    const frames = {bird: [], shown: [], body: [], perched: [], wings: [], land: [], bloom: [], bloomSwing: [], hanging: []};
     const step = 1000 / 60;
     const samples = Math.ceil(plan.total / step);
     for (let i = 0; i <= samples; i += 1) {
@@ -357,8 +335,8 @@
       frames.wings.push({offset, opacity: s.pose === 'flight' ? 1 : 0});
       frames.land.push({offset, opacity: s.pose === 'land' ? 1 : 0, backgroundPosition: `${s.frame * 50}% 0`});
       frames.bloom.push({offset, opacity: s.bloom ? 1 : 0});
-      frames.bloomSwing.push({offset, transform: `rotate(${s.shake.toFixed(2)}deg) scale(${(-s.bloomScale).toFixed(3)},${s.bloomScale.toFixed(3)})`});
-      frames.gap.push({offset, opacity: s.plucked ? 1 : 0});
+      frames.bloomSwing.push({offset, transform: `rotate(${s.shake.toFixed(2)}deg) scale(${s.bloomScale.toFixed(3)})`});
+      frames.hanging.push({offset, opacity: s.plucked ? 0 : 1});
     }
     frames.bird.at(-1).offset = 1;
     Object.values(frames).forEach(list => { list.at(-1).offset = 1; });
@@ -371,7 +349,7 @@
       play(element, stepped(list), {duration: plan.total});
     }
     play(bloom, frames.bloomSwing, options);
-    bloomGaps.forEach(gap => pageAnimations.push(gap.animate(stepped(frames.gap), {duration: plan.total, fill: 'forwards'})));
+    if (vineBloom) pageAnimations.push(vineBloom.animate(stepped(frames.hanging), {duration: plan.total, fill: 'forwards'}));
     makePetals();
     petals.forEach((petal, i) => pageAnimations.push(petal.animate(petalFrames(i, plan.releases[i]), {duration: SHED.fall, delay: plan.releases[i].ms, fill: 'forwards', easing: 'linear'})));
     visit = {plan, startedAt: running[0]};
