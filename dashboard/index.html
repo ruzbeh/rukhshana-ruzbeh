@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap">
-  <link rel="stylesheet" href="dashboard.css?v=9">
+  <link rel="stylesheet" href="dashboard.css?v=10">
 </head>
 <body>
   <div class="demo-banner" id="demo-banner" hidden>Sample data · not your guests</div>
@@ -52,24 +52,16 @@
 
     <nav class="tabs" aria-label="Sections">
       <button type="button" data-view="overview">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 11h7v9h-7zM4 15h7v5H4zM13 4h7v5h-7z"/></svg>
-        <span>Overview</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9.5h11V10"/><path d="M10 19.5v-5h4v5"/></svg>
+        <span>Home</span><b class="badge" id="badge-home" hidden></b>
       </button>
-      <button type="button" data-view="live">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3.5l2.5-6 4 12 2.5-6H21"/></svg>
-        <span>Live</span><b class="badge" id="badge-live" hidden></b>
+      <button type="button" data-view="guests">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="16.8" cy="9.5" r="2.5"/><path d="M15.6 14.2c2.4-.3 4.4 1.2 4.9 4.3"/></svg>
+        <span>Guests</span>
       </button>
-      <button type="button" data-view="waiting">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
-        <span>Waiting</span><b class="badge" id="badge-waiting" hidden></b>
-      </button>
-      <button type="button" data-view="opened">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
-        <span>Opened</span>
-      </button>
-      <button type="button" data-view="replies">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6h17v12h-17z"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>
-        <span>Replies</span>
+      <button type="button" data-view="send">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 3.5 10.5l6.5 2.5 2.5 6.5z"/><path d="M10 13 20.5 3.5"/></svg>
+        <span>Invite</span><b class="badge" id="badge-send" hidden></b>
       </button>
       <button type="button" data-view="gifts">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11h15v9h-15zM3.5 7.5h17V11h-17zM12 7.5V20"/><path d="M12 7.5C10.5 4.5 7 4 7 6s2.5 1.5 5 1.5zm0 0c1.5-3 5-3.5 5-1.5s-2.5 1.5-5 1.5z"/></svg>
@@ -111,13 +103,13 @@
           <li><span>In the <b>Summary</b> tab, last row, tap the <b>Couple dashboard</b> link.
             <span data-connect-mode="password">If this screen still asks for a password, copy the link, tap <b>Paste the link instead</b> above and paste it.</span>
             <span data-connect-mode="link" hidden>Or copy it and paste it in the box above.</span></span></li>
-          <li><span>Once you’re in, tap <b>Set a password</b> on Overview. After that, any phone gets in by typing it here.</span></li>
+          <li><span>Once you’re in, tap <b>Set a password</b> on Home. After that, any phone gets in by typing it here.</span></li>
         </ol>
         <a class="button button--small" href="https://docs.google.com/spreadsheets/" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M4.5 9.5h15M4.5 14.5h15M10 4.5v15"/></svg>
           Open Google Sheets
         </a>
-        <p class="connect-forgot"><b>Forgot the password?</b> On a phone that’s still logged in, go to Overview and tap Change password.</p>
+        <p class="connect-forgot"><b>Forgot the password?</b> On a phone that’s still logged in, go to Home and tap Change password at the bottom.</p>
       </section>
     </div>
   </section>
@@ -246,9 +238,46 @@
     </div>
   </dialog>
 
+  <dialog class="sheet guest-sheet" id="guest-dialog" aria-labelledby="guest-title">
+    <div class="sheet-body" id="guest-body"></div>
+  </dialog>
+
+  <dialog class="sheet" id="add-guest-dialog" aria-labelledby="add-guest-title">
+    <form method="dialog" id="add-guest-form" class="sheet-body" novalidate>
+      <div class="sheet-head">
+        <h2 id="add-guest-title">Add a guest</h2>
+        <button class="icon-button" type="button" id="add-guest-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <label class="field">
+        <span>Name on the invitation</span>
+        <input name="name" autocomplete="off" maxlength="200" placeholder="Meher &amp; Rustom Irani" required>
+      </label>
+      <p class="fine add-guest-known" id="add-guest-known" hidden></p>
+      <fieldset class="choices choices--two">
+        <legend class="field-legend">Whose side</legend>
+        <label class="choice"><input type="radio" name="side" value="ruzbeh"><span><i class="dot dot--ruzbeh"></i>Ruzbeh</span></label>
+        <label class="choice"><input type="radio" name="side" value="rukhshana"><span><i class="dot dot--rukhshana"></i>Rukhshana</span></label>
+      </fieldset>
+      <label class="field">
+        <span>WhatsApp number</span>
+        <input name="phone" type="tel" inputmode="tel" autocomplete="off" maxlength="40" placeholder="98200 00001">
+      </label>
+      <label class="field">
+        <span>Email <small>(optional)</small></span>
+        <input name="email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="name@example.com">
+      </label>
+      <p class="form-error" id="add-guest-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button class="button button--primary" type="submit" id="add-guest-save">Add to the list</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="xlsx.js?v=2"></script>
-  <script src="dashboard.js?v=12"></script>
+  <script src="dashboard.js?v=13"></script>
 </body>
 </html>

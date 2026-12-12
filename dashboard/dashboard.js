@@ -16,7 +16,9 @@
   const LIVE_EVERY_MS = 30 * 1000;
   const SIDE_LABELS = {all: 'Everyone', ruzbeh: 'Ruzbeh’s side', rukhshana: 'Rukhshana’s side', unassigned: 'No side set'};
   const SIGNATURE_BY_SIDE = {ruzbeh: 'Ruzbeh & Rukhshana', rukhshana: 'Rukhshana & Ruzbeh', unassigned: 'Ruzbeh & Rukhshana'};
-  const VIEWS = ['overview', 'live', 'waiting', 'opened', 'replies', 'gifts', 'send'];
+  const VIEWS = ['overview', 'guests', 'send', 'gifts', 'live'];
+  const VIEWS_BEFORE_GUESTS = ['waiting', 'opened', 'replies'];
+  const ACTIVITY_VIEWS = ['overview', 'live'];
   const PAGE_NAMES = ['Invitation', 'Details', 'Blessings', 'RSVP'];
   const FILM_WORDS = {watched: 'Watched the film', skipped: 'Skipped the film', started: 'Started the film', '': 'Film not played'};
   const OPEN_KINDS = ['opened', 'envelope', 'film', 'pages', 'calendar', 'map'];
@@ -29,7 +31,7 @@
   const CALL_RESULTS = ['Invited', 'No answer', 'Call back'];
   const CALL_EVENT_WORDS = {Invited: 'Called: invited', 'No answer': 'Called: no answer', 'Call back': 'Called: call back'};
   const CALL_ROW_LEADS = {Invited: '', 'No answer': 'No answer · ', 'Call back': 'Call back · '};
-  const CALL_WAITING_WORDS = {'No answer': 'No answer on the call', 'Call back': 'Asked for a call back'};
+  const CALL_STORY_WORDS = {Invited: 'invited them', 'No answer': 'no answer', 'Call back': 'asked to be called back'};
   const CALL_ASK_WITHIN_MS = 2 * 60 * 60 * 1000;
   const DIALER_OPENS_WITHIN_MS = 30 * 1000;
 
@@ -60,23 +62,26 @@
     smsAll: false,
     callsAll: false,
     phoneOwner: SENDERS.includes(stored('phoneOwner')) ? stored('phoneOwner') : '',
-    ownerSideApplied: false,
     calling: storedCall(),
     callFor: '',
     writesInFlight: 0,
     lastWriteAt: 0,
     reloadWanted: false,
-    side: stored('side') || 'all',
-    view: VIEWS.includes(stored('view')) ? stored('view') : 'overview',
-    replyFilter: 'all',
+    side: 'all',
+    view: firstView(stored('view')),
+    guestFilter: 'all',
+    guestQuery: '',
+    guestOpen: '',
+    guestToOpenAfterLoad: '',
     giftFilter: 'open',
-    openedFilter: 'all',
     liveFilter: 'all',
-    liveQuery: '',
-    waitingQuery: '',
-    replyQuery: '',
-    openedQuery: ''
+    liveQuery: ''
   };
+
+  function firstView(storedView) {
+    if (VIEWS.includes(storedView)) return storedView;
+    return VIEWS_BEFORE_GUESTS.includes(storedView) ? 'guests' : 'overview';
+  }
 
   // ---------- storage ----------
 
@@ -243,11 +248,12 @@
         state.data = data;
         state.signature = signature;
         if (!stored('liveSeenAt')) remember('liveSeenAt', newestActivityAt(data) || new Date(0).toISOString());
-        if (state.view === 'live') remember('liveSeenAt', newestActivityAt(data) || stored('liveSeenAt'));
+        if (ACTIVITY_VIEWS.includes(state.view)) remember('liveSeenAt', newestActivityAt(data) || stored('liveSeenAt'));
         if (!demo) remember('snapshot', JSON.stringify({data, fetchedAt: state.fetchedAt}));
         showApp();
         renderKeepingPlace();
       }
+      openGuestWaitingForLoad();
     } catch (error) {
       state.liveOk = false;
       if (error.locked) {
@@ -357,6 +363,7 @@
     phone: '<path d="M8.6 3.9 6.4 4.4a2 2 0 0 0-1.5 2.1c.6 6.9 6 12.3 12.6 12.9a2 2 0 0 0 2.1-1.5l.5-2.2a1 1 0 0 0-.6-1.2l-3-1.2a1 1 0 0 0-1.1.3l-1.2 1.4a11 11 0 0 1-4.8-4.8l1.4-1.2a1 1 0 0 0 .3-1.1l-1.2-3a1 1 0 0 0-1.2-.6z"/>',
     sms: '<path d="M5 5.5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5v-3.5H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>',
     back: '<path d="m15 6-6 6 6 6"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
     sparkle: '<path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/><path d="M18.5 15.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3z"/>'
   };
 
@@ -463,42 +470,9 @@
   const invitations = () => state.data.invitations.filter(inSide);
   const replies = () => state.data.replies.filter(inSide);
   const gifts = () => state.data.gifts.filter(inSide);
-  const waitingInvitations = () => invitations().filter(item => !item.replied);
   const openedElsewhere = () => (state.data.seenElsewhere || []).filter(inSide);
   const activity = () => (state.data.activity || []).filter(inSide);
   const linkTitle = name => name || 'Link without a name';
-
-  function openedRows() {
-    const listed = invitations().map(item => ({...item, seen: item.seen || null, offList: false}));
-    const elsewhere = openedElsewhere().map(entry => ({
-      name: entry.name,
-      side: entry.side,
-      seen: entry,
-      offList: true,
-      replied: entry.replied || replies().some(reply => reply.invitation && nameKey(reply.invitation) === nameKey(entry.name))
-    }));
-    return [...listed, ...elsewhere].sort((a, b) => {
-      if (!a.seen !== !b.seen) return a.seen ? -1 : 1;
-      if (a.seen) return String(b.seen.lastAt).localeCompare(String(a.seen.lastAt));
-      return a.name.localeCompare(b.name);
-    });
-  }
-
-  function furthestStep(row) {
-    if (row.replied) return 'Replied';
-    if (row.seen.pages.includes(4)) return 'Saw the RSVP';
-    if (row.seen.film === 'watched') return 'Watched the film';
-    if (row.seen.envelope) return 'Opened envelope';
-    return 'Opened the link';
-  }
-
-  function sortedWaiting() {
-    return waitingInvitations().sort((a, b) => {
-      if (!a.remindedAt !== !b.remindedAt) return a.remindedAt ? 1 : -1;
-      if (a.remindedAt && b.remindedAt && a.remindedAt !== b.remindedAt) return a.remindedAt < b.remindedAt ? -1 : 1;
-      return a.name.localeCompare(b.name);
-    });
-  }
 
   const matches = (query, ...fields) => !query || fields.some(field => nameKey(field).includes(nameKey(query)));
 
@@ -545,25 +519,26 @@
       ` · ${status}`);
   }
 
+  function showBadge(id, count) {
+    $(id).hidden = !count;
+    $(id).textContent = count > 99 ? '99+' : count;
+  }
+
   function renderChrome() {
     document.body.classList.toggle('is-home', state.view === 'overview');
     $('countdown').textContent = `${countdownText()} · ${WEDDING_LABEL.replace(/^\w+ /, '')}`;
     document.querySelectorAll('.sides button').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.side === state.side));
     });
+    const tabOfView = state.view === 'live' ? 'overview' : state.view;
     document.querySelectorAll('.tabs button').forEach(button => {
-      if (button.dataset.view === state.view) button.setAttribute('aria-current', 'page');
+      if (button.dataset.view === tabOfView) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
-    const waiting = state.data ? waitingInvitations().length : 0;
-    const toThank = state.data ? gifts().filter(gift => !gift.thankedAt).length : 0;
-    $('badge-waiting').hidden = !waiting;
-    $('badge-waiting').textContent = waiting > 99 ? '99+' : waiting;
-    $('badge-gifts').hidden = !toThank;
-    $('badge-gifts').textContent = toThank;
-    const unseen = state.data && state.view !== 'live' ? activity().filter(event => event.at > stored('liveSeenAt')).length : 0;
-    $('badge-live').hidden = !unseen;
-    $('badge-live').textContent = unseen > 99 ? '99+' : unseen;
+    showBadge('badge-send', state.data ? invitations().filter(item => !invitedAt(item)).length : 0);
+    showBadge('badge-gifts', state.data ? gifts().filter(gift => !gift.thankedAt).length : 0);
+    showBadge('badge-home', state.data && !ACTIVITY_VIEWS.includes(state.view)
+      ? activity().filter(event => GUEST_KINDS.includes(event.kind) && event.at > stored('liveSeenAt')).length : 0);
     renderUpdated();
   }
 
@@ -575,12 +550,23 @@
       $('main').replaceChildren(h('div', {class: 'view'}, h('div', {class: 'skeleton'}), h('div', {class: 'skeleton'})));
       return;
     }
-    const views = {overview: renderOverview, live: renderLive, waiting: renderWaiting, opened: renderOpened, replies: renderReplies, gifts: renderGifts, send: renderSend};
+    const views = {overview: renderOverview, live: renderLive, guests: renderGuests, gifts: renderGifts, send: renderSend};
     const view = views[state.view]();
+    const notice = sideNotice();
+    if (notice) view.prepend(notice);
     if (state.view !== lastRenderedView) view.classList.add('is-entering');
     lastRenderedView = state.view;
     $('masthead-hero').replaceChildren(...(state.view === 'overview' ? [heroRing()] : []).filter(Boolean));
     $('main').replaceChildren(view);
+    fillGuestSheet();
+  }
+
+  function sideNotice() {
+    if (state.side === 'all') return null;
+    return h('p', {class: 'side-notice', role: 'status'},
+      h('i', {class: `dot dot--${state.side}`, 'aria-hidden': 'true'}),
+      h('span', {class: 'grow', text: `Only ${SIDE_LABELS[state.side]}`}),
+      h('button', {class: 'link-button', type: 'button', onclick: () => setSide('all')}, 'Show everyone'));
   }
 
   function renderOffline(error) {
@@ -595,14 +581,13 @@
   }
 
   function go(view) {
-    if (view === 'live' && state.view !== 'live') {
+    if (ACTIVITY_VIEWS.includes(view) && !ACTIVITY_VIEWS.includes(state.view)) {
       state.liveSeenAtOnEnter = stored('liveSeenAt');
       state.freshKeys = new Set();
       if (state.data) remember('liveSeenAt', newestActivityAt(state.data) || stored('liveSeenAt'));
     }
     if (view === 'send' && state.view !== 'send') {
       Object.assign(state, {emailQuota: null, emailProblem: '', whatsappAll: false, smsAll: false, callsAll: false});
-      openOwnSide();
     }
     state.view = view;
     remember('view', view);
@@ -616,24 +601,32 @@
     const sum = totals();
     const list = invitations();
     if (!list.length && !replies().length && !openedElsewhere().length) {
-      return h('div', {class: 'view'}, passwordCard(), h('div', {class: 'empty'},
-        h('p', {class: 'empty-title', text: state.side === 'all' ? 'No invitations yet' : `Nothing on ${SIDE_LABELS[state.side]} yet`}),
-        h('p', {text: 'Upload your guest list from Excel, then send the invitations by email and WhatsApp from here.'}),
-        h('p', {}, h('button', {class: 'button button--primary', type: 'button', style: 'margin-top:14px', onclick: () => go('send')}, icon('upload'), 'Upload your guest list'))), accountRow());
+      return h('div', {class: 'view'}, passwordCard(), noGuestsYet(), accountRow());
     }
-    const hasActivity = Array.isArray(state.data.activity);
     return h('div', {class: 'view'},
       passwordCard(),
       nextUpCard(),
       homeTiles(list),
-      hasActivity ? liveCard() : null,
-      landingCard(list),
+      Array.isArray(state.data.activity) ? liveCard() : null,
       catererCard(sum),
       state.side === 'all' ? familyCard() : null,
-      latestCard(),
-      hasActivity ? null : latestOpensCard(),
       attentionCard(),
       accountRow());
+  }
+
+  function noGuestsYet() {
+    return h('div', {class: 'empty'},
+      h('p', {class: 'empty-title', text: state.side === 'all' ? 'No guests yet' : `Nothing on ${SIDE_LABELS[state.side]} yet`}),
+      h('p', {text: 'Add guests one by one, or upload your list from Excel. Then send the invitations on WhatsApp, email or SMS.'}),
+      h('div', {class: 'empty-actions'},
+        h('button', {class: 'button button--primary', type: 'button', onclick: () => openAddGuest()}, icon('plus'), 'Add a guest'),
+        h('button', {class: 'button', type: 'button', onclick: () => go('send')}, icon('upload'), 'Upload a list')));
+  }
+
+  function showGuests(filter) {
+    state.guestFilter = filter;
+    state.guestQuery = '';
+    go('guests');
   }
 
   function passwordCard() {
@@ -663,7 +656,7 @@
 
   function landingCard(list) {
     const elsewhere = openedElsewhere();
-    const seeAll = h('button', {class: 'link-button', type: 'button', onclick: () => { state.openedFilter = 'all'; go('opened'); }}, 'Who opened what', icon('chevron'));
+    const seeAll = h('button', {class: 'link-button', type: 'button', onclick: () => showGuests('all')}, 'See every guest', icon('chevron'));
     if (!list.length) {
       if (!elsewhere.length) return null;
       return h('section', {class: 'card'},
@@ -686,18 +679,6 @@
       quiet ? h('p', {class: 'fine', text: `${plural(quiet, 'invitation')} opened but not replied yet.`}) : null,
       elsewhere.length ? h('p', {class: 'fine', text: `Also opened from ${plural(elsewhere.length, 'link')} not on your invite list.`}) : null,
       seeAll);
-  }
-
-  function latestOpensCard() {
-    const rows = openedRows().filter(row => row.seen).slice(0, 4);
-    if (!rows.length) return null;
-    return h('section', {class: 'card'},
-      h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'Latest opens'})),
-      h('ul', {class: 'mini-list'}, rows.map(row => h('li', {},
-        h('button', {class: 'mini-row', type: 'button', onclick: () => { state.openedFilter = 'all'; state.openedQuery = row.name; go('opened'); }},
-          h('span', {class: 'grow'}, h('span', {class: 'name', text: linkTitle(row.name)}), h('span', {class: 'when', text: ago(row.seen.lastAt)})),
-          h('span', {class: `chip ${row.replied ? 'chip--coming' : 'chip--quiet'}`, text: furthestStep(row)}))))),
-      h('button', {class: 'link-button', type: 'button', onclick: () => { state.openedFilter = 'all'; go('opened'); }}, 'Who opened what', icon('chevron')));
   }
 
   const RING_RADIUS = 56;
@@ -749,7 +730,7 @@
     const waiting = list.length - coming - declined;
     const percent = list.length ? Math.round((sum.replied / list.length) * 100) : 0;
     const offListHouseholds = replies().filter(reply => !reply.onList).length;
-    const showOffList = () => { state.replyFilter = 'offList'; state.replyQuery = ''; go('replies'); };
+    const showOffList = () => showGuests('offList');
     return h('section', {class: 'hero-ring', 'aria-label': 'Replies so far'},
       h('div', {class: 'ring'},
         ringGraphic(coming, declined, list.length),
@@ -793,7 +774,7 @@
     if (quiet.length) {
       const longest = quiet[0];
       const number = whatsappNumber(longest.phone);
-      const seeAll = h('button', {class: 'link-button', type: 'button', onclick: () => go('waiting')}, quiet.length > 1 ? `See all ${numberFormat.format(quiet.length)}` : 'Waiting list', icon('chevron'));
+      const seeAll = h('button', {class: 'link-button', type: 'button', onclick: () => showGuests('opened')}, quiet.length > 1 ? `See all ${numberFormat.format(quiet.length)}` : 'See who else is waiting', icon('chevron'));
       return nextUp(`${plural(quiet.length, 'invitation')} opened, no reply yet`,
         `Waiting longest: ${longest.name}, opened ${ago(longest.seen.lastAt)}.`,
         number ? h('a', {
@@ -808,7 +789,7 @@
     const unopened = list.filter(item => !item.seen && !item.replied && olderThan(invitedAt(item), UNOPENED_NUDGE_AFTER_MS));
     if (unopened.length) {
       return nextUp(`${plural(unopened.length, 'invitation')} not opened yet`, 'Invited more than 3 days ago. A call or a nudge may help.',
-        h('button', {class: 'button button--small', type: 'button', onclick: () => { state.openedFilter = 'unopened'; state.openedQuery = ''; go('opened'); }}, 'See who'));
+        h('button', {class: 'button button--small', type: 'button', onclick: () => showGuests('unopened')}, 'See who'));
     }
     const toThank = gifts().filter(gift => !gift.thankedAt);
     if (toThank.length) {
@@ -832,8 +813,8 @@
     const numbers = liveNumbers();
     return h('div', {class: 'stat-tiles stat-tiles--home'},
       homeTile('homeInvited', 'Invited', numbers.invited, numbers.total, todayChip(numbers.sentToday, `${numberFormat.format(numbers.sentToday)} today`), () => go('send')),
-      homeTile('homeOpened', 'Opened', numbers.opened, null, todayChip(numbers.openedToday, `+${numberFormat.format(numbers.openedToday)} today`), () => { state.openedFilter = 'all'; go('opened'); }),
-      homeTile('homeReplied', 'Replied', numbers.replied, null, todayChip(numbers.repliedToday, `+${numberFormat.format(numbers.repliedToday)} today`), () => { state.replyFilter = 'all'; go('replies'); }));
+      homeTile('homeOpened', 'Opened', numbers.opened, null, todayChip(numbers.openedToday, `+${numberFormat.format(numbers.openedToday)} today`), () => showGuests('all')),
+      homeTile('homeReplied', 'Replied', numbers.replied, null, todayChip(numbers.repliedToday, `+${numberFormat.format(numbers.repliedToday)} today`), () => showGuests('all')));
   }
 
   const NAME_FILLER = /^(the|family|mr|mrs|ms|dr)$/i;
@@ -905,33 +886,14 @@
         ? h('p', {class: 'fine', text: 'Replied counts your invite list. Coming counts every reply, including links not on your list.'}) : null);
   }
 
-  function replyStatus(reply) {
-    return reply.attending
-      ? h('span', {class: 'chip chip--coming', text: `Coming · ${reply.partySize}`})
-      : h('span', {class: 'chip chip--declined', text: 'Can’t come'});
-  }
-
-  function latestCard() {
-    const latest = replies().slice(0, 4);
-    if (!latest.length) return null;
-    return h('section', {class: 'card'},
-      h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'Latest replies'})),
-      h('ul', {class: 'mini-list'}, latest.map(reply => h('li', {},
-        h('button', {class: 'mini-row', type: 'button', onclick: () => { state.replyFilter = 'all'; state.replyQuery = reply.name; go('replies'); }},
-          avatar(reply.onList ? reply.invitation : reply.name, reply.side),
-          h('span', {class: 'grow'}, h('span', {class: 'name', text: reply.onList ? reply.invitation : reply.name}),
-            h('span', {class: 'when', text: ago(reply.updatedAt)})),
-          replyStatus(reply))))),
-      h('button', {class: 'link-button', type: 'button', onclick: () => go('replies')}, 'All replies', icon('chevron')));
-  }
-
   function attentionCard() {
     const items = [];
     const offList = replies().filter(reply => !reply.onList);
     if (offList.length) {
       items.push(h('li', {},
         h('span', {text: `${plural(offList.length, 'reply', 'replies')} not on your invite list`}),
-        h('small', {text: `${offList.map(reply => reply.name).join(', ')}. They count in the totals. Add them to the Invites tab if they should be there.`})));
+        h('small', {text: `${offList.map(reply => reply.name).join(', ')}. They count in the totals. Tap one to add them to your list.`}),
+        h('button', {class: 'link-button', type: 'button', onclick: () => showGuests('offList')}, 'See them', icon('chevron'))));
     }
     if (state.side === 'all' && state.data.duplicateNames.length) {
       items.push(h('li', {},
@@ -950,7 +912,7 @@
       h('ul', {}, items));
   }
 
-  // ---------- waiting ----------
+  // ---------- reminders ----------
 
   function reminderText(invitation) {
     return `Hello ${greetingName(invitation)}! A gentle reminder from ${SIGNATURE_BY_SIDE[invitation.side] || SIGNATURE_BY_SIDE.unassigned}: `
@@ -979,88 +941,402 @@
     });
   }
 
-  function waitingItem(invitation) {
-    const number = whatsappNumber(invitation.phone);
-    const message = reminderText(invitation);
-    let item = null;
-    const refresh = () => {
-      if (!item || !item.isConnected) return;
-      const updated = waitingItem(invitation);
-      item.replaceWith(updated);
-      item = updated;
-    };
-    const actions = [];
-    if (number) {
-      actions.push(h('a', {
-        class: 'button button--whatsapp button--small',
-        href: `https://wa.me/${number}?text=${encodeURIComponent(message)}`,
-        target: '_blank',
-        rel: 'noopener',
-        onclick: () => markReminded(invitation, refresh)
-      }, icon('chat'), 'Remind on WhatsApp'));
-    }
-    if (navigator.share) {
-      actions.push(h('button', {class: 'button button--small', type: 'button', onclick: () => {
-        navigator.share({text: message}).then(() => markReminded(invitation, refresh)).catch(() => {});
-      }}, icon('share'), number ? 'Share' : 'Send reminder'));
-    } else {
-      actions.push(h('button', {class: 'button button--small', type: 'button', onclick: async () => {
-        if (await copyText(message)) { toast('Reminder copied. Paste it in a message.'); markReminded(invitation, refresh); }
-      }}, icon('copy'), number ? 'Copy' : 'Copy reminder'));
-    }
-    item = h('li', {class: 'item'},
-      h('div', {class: 'item-who'}, avatar(invitation.name, invitation.side), h('p', {class: 'item-name', text: invitation.name})),
-      h('p', {class: 'item-meta'},
-        state.side === 'all' ? sideTag(invitation.side) : null,
-        invitation.phone ? h('span', {text: invitation.phone}) : h('span', {text: 'No phone'}),
-        invitation.seen
-          ? h('span', {class: 'opened', text: `Opened ${ago(invitation.seen.lastAt)}${invitation.seen.pages.includes(4) ? ', saw the RSVP' : ''}`})
-          : h('span', {text: 'Not opened'}),
-        invitation.remindedAt
-          ? h('span', {class: 'reminded', text: `Reminded ${ago(invitation.remindedAt)}`})
-          : h('span', {text: 'Not reminded yet'}),
-        invitedAt(invitation) ? h('span', {text: `Invited ${ago(invitedAt(invitation))}`}) : h('span', {text: 'Not invited yet'}),
-        lastCall(invitation) && CALL_WAITING_WORDS[lastCall(invitation).result] ? h('span', {text: CALL_WAITING_WORDS[lastCall(invitation).result]}) : null),
-      h('div', {class: 'item-actions'}, actions));
-    return item;
-  }
-
-  let waitingList = null;
-  function renderWaitingList() {
-    if (!waitingList || !waitingList.isConnected) return;
-    const list = sortedWaiting().filter(item => matches(state.waitingQuery, item.name, item.phone));
-    waitingList.replaceChildren(...(list.length ? list.map(waitingItem) : [h('li', {class: 'empty'},
-      h('p', {class: 'empty-title', text: state.waitingQuery ? 'No match' : 'Everyone has replied'}),
-      h('p', {text: state.waitingQuery ? 'Try another name.' : 'Nobody left to chase. Lovely.'}))]));
-  }
-
   function searchBox(value, placeholder, onInput) {
     return h('label', {class: 'search'}, icon('search'),
       h('input', {type: 'search', value, placeholder, 'aria-label': placeholder, autocomplete: 'off',
         oninput: event => onInput(event.target.value)}));
   }
 
-  function renderWaiting() {
-    const count = waitingInvitations().length;
-    waitingList = h('ul', {class: 'list'});
+  // ---------- guests ----------
+
+  function allGuestRows() {
+    const data = state.data;
+    const replyByInvitation = new Map();
+    data.replies.filter(reply => reply.onList).forEach(reply => {
+      if (!replyByInvitation.has(nameKey(reply.invitation))) replyByInvitation.set(nameKey(reply.invitation), reply);
+    });
+    const listed = data.invitations.map(invitation => ({
+      key: `list:${nameKey(invitation.name)}`, name: invitation.name, side: invitation.side, invitation,
+      reply: replyByInvitation.get(nameKey(invitation.name)) || null, seen: invitation.seen || null, offList: false
+    }));
+    const elsewhere = data.seenElsewhere || [];
+    const offListReplies = data.replies.filter(reply => !reply.onList);
+    const repliedLinks = new Set(offListReplies.map(reply => nameKey(reply.invitation)).filter(Boolean));
+    const offList = [
+      ...offListReplies.map(reply => ({
+        key: `reply:${nameKey(reply.invitation)}|${nameKey(reply.name)}`, name: reply.name || reply.invitation, side: reply.side,
+        invitation: null, reply, offList: true,
+        seen: (reply.invitation && elsewhere.find(entry => nameKey(entry.name) === nameKey(reply.invitation))) || null
+      })),
+      ...elsewhere.filter(entry => !entry.replied && !repliedLinks.has(nameKey(entry.name))).map(entry => ({
+        key: `link:${nameKey(entry.name)}|${entry.firstAt || ''}`, name: entry.name, side: entry.side,
+        invitation: null, reply: null, seen: entry, offList: true
+      }))
+    ];
+    return [...listed, ...offList].map(row => ({...row, status: guestStatus(row)}));
+  }
+
+  const guestRows = () => allGuestRows().filter(inSide);
+
+  function guestStatus(row) {
+    const answer = row.reply || (row.invitation && row.invitation.replied ? row.invitation : null);
+    if (answer) return answer.attending ? 'coming' : 'declined';
+    if (row.seen) return 'opened';
+    if (row.invitation && !invitedAt(row.invitation)) return 'notInvited';
+    return 'unopened';
+  }
+
+  const isWaiting = row => !row.offList && ['notInvited', 'unopened', 'opened'].includes(row.status);
+  const partySize = row => (row.reply && row.reply.partySize) || (row.invitation && row.invitation.partySize) || 1;
+
+  const GUEST_FILTERS = {
+    all: {label: 'All', test: () => true, always: true},
+    waiting: {label: 'No reply', test: isWaiting, always: true},
+    opened: {label: 'Opened, no reply', test: row => row.status === 'opened'},
+    unopened: {label: 'Not opened', test: row => row.status === 'unopened'},
+    notInvited: {label: 'Not invited', test: row => row.status === 'notInvited'},
+    coming: {label: 'Coming', test: row => row.status === 'coming', always: true},
+    declined: {label: 'Can’t come', test: row => row.status === 'declined', always: true},
+    offList: {label: 'Not on your list', test: row => row.offList}
+  };
+  const CHASE_FILTERS = ['waiting', 'opened', 'unopened'];
+  const CHASE_ORDER = {opened: 0, unopened: 1, notInvited: 2, coming: 3, declined: 3};
+
+  const STATUS_CHIPS = {
+    notInvited: ['Not invited', 'quiet'],
+    unopened: ['Not opened', 'quiet'],
+    opened: ['Opened', 'alert'],
+    declined: ['Can’t come', 'declined']
+  };
+
+  function guestChip(row) {
+    if (row.status === 'coming') return h('span', {class: 'chip chip--coming', text: `Coming · ${partySize(row)}`});
+    const [text, tone] = STATUS_CHIPS[row.status];
+    return h('span', {class: `chip chip--${tone}`, text});
+  }
+
+  const remindedLately = row => Boolean(row.invitation && row.invitation.remindedAt && !olderThan(row.invitation.remindedAt, REMIND_AGAIN_AFTER_MS));
+  const waitingSince = row => (row.seen ? row.seen.lastAt : row.invitation ? invitedAt(row.invitation) : '') || '';
+  const lastMoveAt = row => [row.reply && row.reply.updatedAt, row.seen && row.seen.lastAt, row.invitation && invitedAt(row.invitation),
+    row.invitation && row.invitation.remindedAt].filter(Boolean).sort().pop() || '';
+  const sortingName = row => (row.name ? row.name.replace(/^the\s+/i, '') : '~');
+  const byName = (a, b) => sortingName(a).localeCompare(sortingName(b), 'en', {sensitivity: 'base'});
+
+  function chaseFirst(a, b) {
+    return (CHASE_ORDER[a.status] - CHASE_ORDER[b.status]) || (remindedLately(a) - remindedLately(b))
+      || waitingSince(a).localeCompare(waitingSince(b)) || byName(a, b);
+  }
+
+  function newestFirst(a, b) {
+    const aAt = lastMoveAt(a);
+    const bAt = lastMoveAt(b);
+    if (aAt !== bAt) return !aAt ? 1 : !bAt ? -1 : bAt.localeCompare(aAt);
+    return byName(a, b);
+  }
+
+  function guestLine(row) {
+    const invitation = row.invitation;
+    const parts = [];
+    if (row.status === 'coming' || row.status === 'declined') parts.push(row.reply ? `Replied ${ago(row.reply.updatedAt)}` : 'Replied');
+    else if (row.status === 'opened') parts.push(`Opened ${ago(row.seen.lastAt)}${row.seen.pages.includes(4) ? ', saw the RSVP' : ''}`);
+    else if (row.status === 'unopened') parts.push(`Invited ${ago(invitedAt(invitation))}`);
+    else parts.push(whatsappNumber(invitation.phone) || invitation.email ? 'Ready to invite' : 'No phone or email yet');
+    if (isWaiting(row) && invitation.remindedAt) parts.push(`reminded ${ago(invitation.remindedAt)}`);
+    if (row.offList) parts.push(row.name ? 'not on your list' : 'link without a name');
+    return parts.join(' · ');
+  }
+
+  function guestItem(row) {
+    return h('li', {},
+      h('button', {class: 'guest-row', type: 'button', onclick: () => openGuest(row.key)},
+        avatar(row.name, row.side),
+        h('span', {class: 'grow'}, h('span', {class: 'name', text: linkTitle(row.name)}), h('span', {class: 'when', text: guestLine(row)})),
+        guestChip(row)));
+  }
+
+  const guestMatches = row => matches(state.guestQuery, row.name, row.invitation && row.invitation.phone,
+    row.reply && row.reply.name, row.reply && row.reply.guestsText, row.reply && row.reply.note);
+
+  let guestList = null;
+  function renderGuestList() {
+    if (!guestList || !guestList.isConnected) return;
+    const order = CHASE_FILTERS.includes(state.guestFilter) ? chaseFirst : state.guestFilter === 'all' ? byName : newestFirst;
+    const rows = guestRows().filter(GUEST_FILTERS[state.guestFilter].test).filter(guestMatches).sort(order);
+    guestList.replaceChildren(...(rows.length ? rows.map(guestItem) : [h('li', {class: 'guest-empty'},
+      h('p', {class: 'empty-title', text: state.guestQuery ? 'No match' : 'Nobody here'}),
+      h('p', {text: state.guestQuery ? 'Try another name, or All.' : 'Try another filter.'}))]));
+  }
+
+  function renderGuests() {
+    const all = guestRows();
+    const filterKeys = Object.keys(GUEST_FILTERS).filter(name => GUEST_FILTERS[name].always || name === state.guestFilter || all.some(GUEST_FILTERS[name].test));
+    if (!GUEST_FILTERS[state.guestFilter]) state.guestFilter = 'all';
+    const filters = h('div', {class: 'filters', role: 'group', 'aria-label': 'Show'}, filterKeys.map(name => h('button', {
+      class: 'filter', type: 'button', 'aria-pressed': String(state.guestFilter === name),
+      onclick: event => {
+        state.guestFilter = name;
+        event.currentTarget.parentNode.querySelectorAll('.filter').forEach(button => button.setAttribute('aria-pressed', String(button === event.currentTarget)));
+        renderGuestList();
+      }
+    }, GUEST_FILTERS[name].label, h('b', {text: numberFormat.format(all.filter(GUEST_FILTERS[name].test).length)}))));
+    const listed = all.filter(row => !row.offList).length;
+    guestList = h('ul', {class: 'guest-list'});
+    queueMicrotask(() => {
+      const pressed = filters.querySelector('[aria-pressed="true"]');
+      if (pressed && filters.isConnected) filters.scrollLeft = Math.max(0, pressed.offsetLeft - filters.offsetLeft - 16);
+    });
     const view = h('div', {class: 'view'},
-      h('div', {class: 'view-head'},
-        h('h2', {class: 'view-title', text: count ? `${plural(count, 'invitation')} waiting` : 'All replied'}),
-        h('p', {class: 'view-text', text: 'Reminding opens WhatsApp with a message and their link ready. You press send.'})),
-      count > 6 || state.waitingQuery ? searchBox(state.waitingQuery, 'Search names', value => { state.waitingQuery = value; renderWaitingList(); }) : null,
-      waitingList);
-    queueMicrotask(renderWaitingList);
+      h('div', {class: 'view-head view-head--action'},
+        h('div', {},
+          h('h2', {class: 'view-title', text: 'Guests'}),
+          h('p', {class: 'view-text', text: listed ? `${plural(listed, 'invitation')} on your list. Tap a name to remind, call or see what they opened.` : 'Your guest list, with who opened and who replied.'})),
+        h('button', {class: 'button button--primary button--small', type: 'button', onclick: () => openAddGuest()}, icon('plus'), 'Add')),
+      all.length ? h('div', {class: 'tools'},
+        searchBox(state.guestQuery, 'Search names, guests, notes', value => { state.guestQuery = value; renderGuestList(); }),
+        filters) : null,
+      all.length ? h('section', {class: 'card guest-card'}, guestList) : noGuestsYet());
+    queueMicrotask(renderGuestList);
     return view;
   }
 
-  // ---------- opened ----------
+  // ---------- one guest ----------
 
-  const OPENED_FILTERS = {
-    all: {label: 'All', test: () => true},
-    opened: {label: 'Opened', test: row => Boolean(row.seen)},
-    unopened: {label: 'Not opened', test: row => !row.seen},
-    quiet: {label: 'Opened, no reply', test: row => Boolean(row.seen) && !row.replied}
-  };
+  function findGuestRow(key) {
+    return state.data ? allGuestRows().find(row => row.key === key) || null : null;
+  }
+
+  function guestKeyFor(name) {
+    if (!state.data) return '';
+    const key = nameKey(name);
+    const rows = allGuestRows();
+    const row = rows.find(item => !item.offList && nameKey(item.name) === key)
+      || rows.find(item => item.offList && (nameKey(item.name) === key || (item.reply && key && nameKey(item.reply.invitation) === key)));
+    return row ? row.key : '';
+  }
+
+  function openGuest(key) {
+    state.guestOpen = key;
+    fillGuestSheet();
+    if (state.guestOpen && !$('guest-dialog').open) $('guest-dialog').showModal();
+  }
+
+  function openGuestWaitingForLoad() {
+    const key = state.guestToOpenAfterLoad;
+    if (!key || !findGuestRow(key)) return;
+    state.guestToOpenAfterLoad = '';
+    openGuest(key);
+  }
+
+  function fillGuestSheet() {
+    if (!state.guestOpen || !state.data) return;
+    const row = findGuestRow(state.guestOpen);
+    if (!row) {
+      state.guestOpen = '';
+      if ($('guest-dialog').open) $('guest-dialog').close();
+      return;
+    }
+    $('guest-body').replaceChildren(...[
+      h('div', {class: 'sheet-head guest-head'},
+        h('div', {class: 'item-who'}, avatar(row.name, row.side),
+          h('div', {class: 'grow'},
+            h('h2', {id: 'guest-title', text: linkTitle(row.name)}),
+            h('p', {class: 'guest-contact'}, ...guestContact(row)))),
+        h('button', {class: 'icon-button', type: 'button', 'aria-label': 'Close', onclick: () => $('guest-dialog').close()}, icon('close'))),
+      h('div', {class: 'guest-status'}, guestChip(row), row.offList ? h('span', {class: 'fine', text: row.name ? 'Not on your invite list' : 'Opened from a link without a name'}) : null),
+      guestStory(row),
+      row.seen ? journey(row.seen) : null,
+      row.reply ? replyDetail(row.reply) : null,
+      guestActions(row)].filter(Boolean));
+  }
+
+  function guestContact(row) {
+    const invitation = row.invitation;
+    const bits = [SIDE_LABELS[row.side] || SIDE_LABELS.unassigned];
+    if (invitation && invitation.phone) bits.push(invitation.phone);
+    if (invitation && !invitation.phone && !invitation.email) bits.push('No phone or email');
+    return [...bits.flatMap((text, index) => [index ? ' · ' : null, h('span', {text})]),
+      invitation && invitation.email ? h('span', {class: 'guest-email', text: invitation.email}) : null];
+  }
+
+  function guestStory(row) {
+    const invitation = row.invitation;
+    const sent = (invitation && invitation.sent) || {};
+    const steps = [];
+    const sentLine = (channel, how) => {
+      const who = SIDE_NAMES[sender(invitation, channel)];
+      return who ? `${who} sent the invitation ${how}` : `Invitation sent ${how}`;
+    };
+    if (sent.email) steps.push({at: sent.email, text: sentLine('email', 'by email')});
+    if (sent.emailError && !sent.email) steps.push({at: '', text: `The invitation email didn’t go: ${sent.emailError}`, tone: 'no'});
+    if (sent.whatsapp) steps.push({at: sent.whatsapp, text: sentLine('whatsapp', 'on WhatsApp')});
+    if (sent.sms) steps.push({at: sent.sms, text: sentLine('sms', 'by SMS')});
+    if (sent.call) {
+      const caller = SIDE_NAMES[sent.call.by];
+      steps.push({at: sent.call.at, text: `${caller ? `${caller} called` : 'Called'}: ${CALL_STORY_WORDS[sent.call.result] || sent.call.result}${sent.call.note ? ` · “${sent.call.note}”` : ''}`});
+    }
+    if (row.seen) {
+      const devices = row.seen.devices.length ? ` on ${row.seen.devices.join(' & ')}` : '';
+      steps.push({at: row.seen.firstAt, text: `Opened the card${devices}`, tone: 'open'});
+      if (row.seen.visits > 1) steps.push({at: row.seen.lastAt, text: `Came back · ${plural(row.seen.visits, 'visit')} in all`, tone: 'open'});
+    }
+    if (invitation && invitation.remindedAt) steps.push({at: invitation.remindedAt, text: 'Reminded'});
+    if (row.reply) {
+      const changed = row.reply.submissions > 1 ? ` (changed ${row.reply.submissions === 2 ? 'once' : `${row.reply.submissions - 1} times`})` : '';
+      steps.push({at: row.reply.updatedAt, text: `${row.reply.attending ? `Coming, ${plural(row.reply.partySize || 1, 'guest')}` : 'Can’t come'}${changed}`,
+        tone: row.reply.attending ? 'yes' : 'no'});
+    } else if (invitation && invitation.replied) {
+      steps.push({at: '', text: invitation.attending ? `Coming, ${plural(invitation.partySize || 1, 'guest')}` : 'Can’t come', tone: invitation.attending ? 'yes' : 'no'});
+    }
+    if (!steps.length) return null;
+    steps.sort((a, b) => (a.at && b.at ? a.at.localeCompare(b.at) : a.at ? -1 : b.at ? 1 : 0));
+    return h('ol', {class: 'story', 'aria-label': 'What happened'}, steps.map(step => h('li', {class: step.tone ? `story--${step.tone}` : null},
+      h('span', {class: 'story-mark', 'aria-hidden': 'true'}),
+      h('span', {class: 'story-text', text: step.text}),
+      step.at ? h('time', {class: 'story-when', datetime: step.at, text: `${shortDate(step.at)}, ${clockTime(step.at)}`}) : null)));
+  }
+
+  function replyDetail(reply) {
+    const typedName = reply.onList && reply.name && nameKey(reply.name) !== nameKey(reply.invitation) ? `Replied as ${reply.name}` : '';
+    const guests = reply.guests.length
+      ? h('ul', {class: 'guests'}, reply.guests.map(guest => h('li', {}, h('span', {text: guest.name}), h('span', {class: 'meal-tag', text: guest.meal}))))
+      : reply.attending && reply.guestsText ? h('p', {class: 'gift-detail', text: reply.guestsText}) : null;
+    if (!typedName && !guests && !reply.note) return null;
+    return h('div', {class: 'reply-detail'},
+      typedName ? h('p', {class: 'fine', text: typedName}) : null,
+      guests,
+      reply.note ? h('p', {class: 'note', text: `“${reply.note}”`}) : null);
+  }
+
+  function whatsappLink(label, number, message, onSend, tone = 'whatsapp') {
+    return h('a', {class: `button${tone ? ` button--${tone}` : ''}`, href: `https://wa.me/${number}?text=${encodeURIComponent(message)}`,
+      target: '_blank', rel: 'noopener', onclick: onSend}, icon('chat'), label);
+  }
+
+  function guestActions(row) {
+    const invitation = row.invitation;
+    if (!invitation) {
+      const linkName = row.reply ? row.reply.invitation : row.name;
+      if (!linkName) {
+        return h('div', {class: 'guest-actions'},
+          h('p', {class: 'fine', text: 'They used a link without a name, so they can’t be matched to anyone on your list. They still count in the totals.'}));
+      }
+      return h('div', {class: 'guest-actions'},
+        h('p', {class: 'fine', text: `Their link says “${linkName}”. They count in the totals. Add that name to your list to send reminders and see them with everyone else.`}),
+        h('button', {class: 'button button--primary', type: 'button', onclick: () => openAddGuest({name: linkName, side: row.side})}, icon('plus'), 'Add to your list'));
+    }
+    const number = whatsappNumber(invitation.phone);
+    const replied = row.status === 'coming' || row.status === 'declined';
+    const main = [];
+    const more = [];
+    if (row.status === 'notInvited') {
+      if (number) {
+        main.push(whatsappLink('Send the invitation on WhatsApp', number, inviteText(invitation), () => markWhatsAppSent(invitation)));
+        more.push(h('a', {class: 'button button--small', href: smsHref(invitation), onclick: () => markSmsSent(invitation)}, icon('sms'), 'Text'));
+      }
+      if (invitation.email) {
+        const emailButton = h('button', {class: `button${number ? ' button--small' : ' button--primary'}`, type: 'button',
+          onclick: () => emailInvitation(invitation, emailButton)}, icon('mail'), number ? 'Email' : 'Email the invitation');
+        (number ? more : main).push(emailButton);
+      }
+      if (!number && !invitation.email) main.push(h('button', {class: 'button button--primary', type: 'button', onclick: () => openAddGuest({name: invitation.name, side: invitation.side})}, icon('plus'), 'Add a number or email'));
+    } else if (!replied) {
+      if (number) main.push(whatsappLink('Remind on WhatsApp', number, reminderText(invitation), () => markReminded(invitation, renderKeepingPlace)));
+      else main.push(h('button', {class: 'button button--primary', type: 'button', onclick: async () => {
+        if (await copyText(reminderText(invitation))) { toast('Reminder copied. Paste it in a message.'); markReminded(invitation, renderKeepingPlace); }
+      }}, icon('copy'), 'Copy a reminder'));
+    }
+    if (number) {
+      more.push(h('a', {class: 'button button--small', href: telHref(invitation), onclick: () => startCall(invitation)}, icon('phone'), 'Call'));
+    }
+    more.push(h('button', {class: 'button button--small', type: 'button', onclick: async () => {
+      toast(await copyText(invitation.link) ? 'Their invitation link is copied' : 'Couldn’t copy on this phone');
+    }}, icon('copy'), 'Copy link'));
+    if (number && !replied) more.push(h('button', {class: 'link-button', type: 'button', onclick: () => openCallDialog(invitation)}, 'Log a call'));
+    return h('div', {class: 'guest-actions'},
+      main.length ? h('div', {class: 'guest-main-actions'}, main) : null,
+      h('div', {class: 'guest-more-actions'}, more));
+  }
+
+  async function emailInvitation(invitation, button) {
+    if (!confirm(`Email the invitation to ${invitation.name} at ${invitation.email} now? Emails can’t be taken back.`)) return;
+    button.disabled = true;
+    try {
+      const reply = await call('sendEmails', {only: [invitation.name], by: state.phoneOwner});
+      if (reply.sent) toast(`Emailed ${invitation.name}`);
+      else if (reply.failed && reply.failed.length) toast(`The email didn’t go: ${reply.failed[0].error}`);
+      else toast(reply.quota === 0 ? 'Gmail has no emails left for today. Try tomorrow.' : 'Nothing was sent');
+      load();
+    } catch (error) {
+      if (error.locked) load();
+      else toast(emailProblemText(error));
+      button.disabled = false;
+    }
+  }
+
+  // ---------- adding a guest ----------
+
+  function openAddGuest(prefill = {}) {
+    const form = $('add-guest-form');
+    form.reset();
+    form.elements.name.value = prefill.name || '';
+    const side = SENDERS.includes(prefill.side) ? prefill.side : state.side !== 'all' ? state.side : '';
+    form.querySelectorAll('input[name="side"]').forEach(radio => { radio.checked = radio.value === side; });
+    $('add-guest-error').hidden = true;
+    noteKnownGuest();
+    if ($('guest-dialog').open) $('guest-dialog').close();
+    $('add-guest-dialog').showModal();
+    if (!prefill.name) form.elements.name.focus();
+  }
+
+  function noteKnownGuest() {
+    const form = $('add-guest-form');
+    const known = findInvitation(form.elements.name.value.trim());
+    $('add-guest-known').hidden = !known;
+    $('add-guest-known').textContent = known
+      ? `${known.name} is already on your list${known.phone ? ` (${known.phone})` : ''}. Saving fills in or changes their side, number and email.` : '';
+    if (known && !form.elements.side.value && SENDERS.includes(known.side)) {
+      form.querySelectorAll('input[name="side"]').forEach(radio => { radio.checked = radio.value === known.side; });
+    }
+    $('add-guest-save').textContent = known ? 'Save changes' : 'Add to the list';
+  }
+
+  async function saveAddGuest(event) {
+    event.preventDefault();
+    const form = $('add-guest-form');
+    const name = capitalizeLowercaseName(form.elements.name.value.replace(/\s+/g, ' ').trim());
+    const side = form.elements.side.value;
+    const phoneText = form.elements.phone.value.trim();
+    const emailText = form.elements.email.value.trim();
+    const phone = normalPhone(phoneText);
+    const email = normalEmail(emailText);
+    const problem = (message, field) => {
+      $('add-guest-error').textContent = message;
+      $('add-guest-error').hidden = false;
+      if (field) form.elements[field].focus();
+    };
+    if (!name) return problem('Type the name as it should appear on the card.', 'name');
+    if (!side) return problem('Pick whose side they’re on. It decides the family wording on their card.');
+    if (phoneText && !phone) return problem('That number looks wrong. Indian numbers can be typed as 98200 00001; others need the country code, like +44 7700 900123.', 'phone');
+    if (emailText && !email) return problem('That email address looks wrong.', 'email');
+    const button = $('add-guest-save');
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    try {
+      const reply = await call('importGuests', {guests: [{name, side, phone, email}]});
+      $('add-guest-dialog').close();
+      toast(reply.added ? `${name} is on your list` : reply.updated ? `Saved the changes for ${name}` : `${name} was already up to date`);
+      state.guestToOpenAfterLoad = `list:${nameKey(name)}`;
+      await load();
+      openGuestWaitingForLoad();
+    } catch (error) {
+      if (error.locked) { $('add-guest-dialog').close(); load(); return; }
+      problem(`Couldn’t save: ${error.message}`);
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
 
   function journey(seen) {
     const steps = [
@@ -1072,62 +1348,6 @@
     ];
     return h('ol', {class: 'journey', 'aria-label': 'What they saw'}, steps.map(([label, done]) =>
       h('li', {class: done === true ? 'is-done' : done ? 'is-part' : null}, label)));
-  }
-
-  function openedItem(row) {
-    const seen = row.seen;
-    const status = row.replied ? h('span', {class: 'chip chip--coming', text: 'Replied'})
-      : seen ? h('span', {class: 'chip chip--alert', text: 'Opened'})
-        : h('span', {class: 'chip chip--quiet', text: 'Not opened'});
-    return h('li', {class: 'item'},
-      h('div', {class: 'item-top'}, h('div', {class: 'item-who'}, avatar(row.name, row.side), h('p', {class: 'item-name', text: linkTitle(row.name)})), status),
-      h('p', {class: 'item-meta'},
-        state.side === 'all' ? sideTag(row.side) : null,
-        seen ? h('span', {class: 'opened', text: `Opened ${ago(seen.lastAt)}`}) : h('span', {text: row.remindedAt ? `Reminded ${ago(row.remindedAt)}` : 'Link not opened yet'}),
-        seen && seen.visits > 1 ? h('span', {text: `${plural(seen.visits, 'visit')} since ${shortDate(seen.firstAt)}`}) : null,
-        seen && seen.devices.length ? h('span', {text: seen.devices.join(' & ')}) : null,
-        row.offList ? h('span', {class: 'chip chip--quiet', text: row.name ? 'Not on your list' : 'No name in the link'}) : null),
-      seen ? journey(seen) : null);
-  }
-
-  let openedList = null;
-  function renderOpenedList() {
-    if (!openedList || !openedList.isConnected) return;
-    const all = openedRows();
-    const rows = all.filter(OPENED_FILTERS[state.openedFilter].test).filter(row => matches(state.openedQuery, row.name));
-    openedList.replaceChildren(...(rows.length ? rows.map(openedItem) : [h('li', {class: 'empty'},
-      h('p', {class: 'empty-title', text: all.length ? 'No match' : 'Nobody has opened it yet'}),
-      h('p', {text: all.length ? 'Try another filter or name.' : 'Names show up here the moment someone opens their card.'}))]));
-  }
-
-  function renderOpened() {
-    const all = openedRows();
-    const listed = invitations();
-    const openedCount = listed.filter(item => item.seen).length;
-    const filterKeys = listed.length ? Object.keys(OPENED_FILTERS) : ['all'];
-    if (!filterKeys.includes(state.openedFilter)) state.openedFilter = 'all';
-    openedList = h('ul', {class: 'list'});
-    const filters = filterKeys.length > 1 ? h('div', {class: 'filters', role: 'group', 'aria-label': 'Show'}, filterKeys.map(name => h('button', {
-      class: 'filter', type: 'button', 'aria-pressed': String(state.openedFilter === name),
-      onclick: event => {
-        state.openedFilter = name;
-        event.currentTarget.parentNode.querySelectorAll('.filter').forEach(button => button.setAttribute('aria-pressed', String(button === event.currentTarget)));
-        renderOpenedList();
-      }
-    }, OPENED_FILTERS[name].label, h('b', {text: all.filter(OPENED_FILTERS[name].test).length})))) : null;
-    const title = listed.length ? `${numberFormat.format(openedCount)} of ${plural(listed.length, 'invitation')} opened`
-      : all.length ? `${plural(all.length, 'link')} opened` : 'Opened';
-    const offListCount = listed.length ? all.filter(row => row.offList).length : 0;
-    const view = h('div', {class: 'view'},
-      h('div', {class: 'view-head'},
-        h('h2', {class: 'view-title', text: title}),
-        h('p', {class: 'view-text', text: `${offListCount ? `Plus ${plural(offListCount, 'link')} not on your list, shown below too. ` : ''}Who opened their card and how far they got. Opens from this browser aren’t counted.`})),
-      h('div', {class: 'tools'},
-        all.length > 6 || state.openedQuery ? searchBox(state.openedQuery, 'Search names', value => { state.openedQuery = value; renderOpenedList(); }) : null,
-        filters),
-      openedList);
-    queueMicrotask(renderOpenedList);
-    return view;
   }
 
   // ---------- live ----------
@@ -1205,36 +1425,91 @@
   const isFresh = event => state.freshKeys.has(eventKey(event))
     || Boolean(state.liveSeenAtOnEnter && event.at > state.liveSeenAtOnEnter);
 
-  function eventItem(event, fresh, continued) {
+  const sameVisit = (a, b) => Boolean(a.visit) && a.visit === b.visit && nameKey(a.name) === nameKey(b.name)
+    && OPEN_KINDS.includes(a.kind) && OPEN_KINDS.includes(b.kind) && localDayKey(a.at) === localDayKey(b.at);
+
+  function groupByVisit(events) {
+    const groups = [];
+    events.forEach(event => {
+      const last = groups[groups.length - 1];
+      if (last && sameVisit(last[0], event)) last.push(event);
+      else groups.push([event]);
+    });
+    return groups;
+  }
+
+  const FILM_DONE = {watched: 'watched the film', skipped: 'skipped the film', started: 'started the film'};
+
+  function visitWhat(group) {
+    if (group.length === 1) return eventWhat(group[0]);
+    const opened = group.find(event => event.kind === 'opened');
+    const film = group.find(event => event.kind === 'film');
+    const pages = [...new Set(group.filter(event => event.kind === 'pages').flatMap(event => event.pages || []))].sort((a, b) => a - b);
+    const pageNames = pages.map(page => PAGE_NAMES[page - 1]).filter(Boolean);
+    const parts = [
+      opened ? eventWhat(opened) : '',
+      film ? FILM_DONE[film.film] || 'played the film' : '',
+      pageNames.length === PAGE_NAMES.length ? `saw all ${PAGE_NAMES.length} pages`
+        : pageNames.length > 1 ? `saw the ${listText(pageNames)} pages` : pageNames.length ? `saw the ${pageNames[0]} page` : '',
+      group.some(event => event.kind === 'calendar') ? 'added the date to their calendar' : '',
+      group.some(event => event.kind === 'map') ? 'opened the map' : ''
+    ].filter(Boolean);
+    if (!parts.length) return eventWhat(group[0]);
+    const text = parts.join(' · ');
+    return text[0].toUpperCase() + text.slice(1);
+  }
+
+  const groupTone = group => (group.some(event => event.kind === 'opened') ? 'open' : eventTone(group[0]));
+  const groupDevice = group => (group.find(event => event.device) || {}).device || '';
+
+  function guestNameButton(name, className) {
+    const key = guestKeyFor(name);
+    if (!key) return h('p', {class: className, text: linkTitle(name)});
+    return h('p', {class: className}, h('button', {class: 'name-button', type: 'button', onclick: () => openGuest(key)}, linkTitle(name)));
+  }
+
+  function eventItem(group, continued) {
+    const event = group[0];
+    const fresh = group.some(isFresh);
     const detail = eventDetail(event);
-    return h('li', {class: `event event--${eventTone(event)}${fresh ? ' is-new' : ''}${continued ? ' is-continued' : ''}`},
+    return h('li', {class: `event event--${groupTone(group)}${fresh ? ' is-new' : ''}${continued ? ' is-continued' : ''}`},
       h('time', {class: 'event-time', datetime: event.at, text: clockTime(event.at)}),
       h('span', {class: 'event-mark', 'aria-hidden': 'true'}),
       h('div', {class: 'event-body'},
-        h('p', {class: 'event-name', text: linkTitle(event.name)}),
-        h('p', {class: 'event-what', text: eventWhat(event)}),
+        guestNameButton(event.name, 'event-name'),
+        h('p', {class: 'event-what', text: visitWhat(group)}),
         detail ? h('p', {class: 'event-detail', text: detail}) : null,
         h('p', {class: 'event-meta'},
           !continued && state.side === 'all' && event.side !== 'unassigned' ? sideTag(event.side) : null,
-          !continued && event.device ? h('span', {text: event.device}) : null,
+          !continued && groupDevice(group) ? h('span', {text: groupDevice(group)}) : null,
           fresh && !continued ? h('span', {class: 'chip chip--alert', text: 'New'}) : null)));
   }
 
+  const WHATS_NEW_ROWS = 5;
+
   function liveCard() {
-    const latestPerPerson = new Map();
-    activity().forEach(event => { if (!latestPerPerson.has(nameKey(event.name))) latestPerPerson.set(nameKey(event.name), event); });
-    const events = [...latestPerPerson.values()].slice(0, 5);
-    const seeAll = h('button', {class: 'link-button', type: 'button', onclick: () => go('live')}, 'Everything, live', icon('chevron'));
+    const latestPerGuest = new Map();
+    groupByVisit(activity()).forEach(group => {
+      const key = nameKey(group[0].name) || group[0].visit || group[0].at;
+      if (!latestPerGuest.has(key)) latestPerGuest.set(key, group);
+    });
+    const groups = [...latestPerGuest.values()].slice(0, WHATS_NEW_ROWS);
+    const openRow = group => {
+      const key = guestKeyFor(group[0].name);
+      if (key) openGuest(key);
+      else { state.liveQuery = group[0].name; go('live'); }
+    };
     return h('section', {class: 'card'},
-      h('div', {class: 'card-head'}, h('p', {class: 'label'}, h('span', {class: 'live-dot is-live', 'aria-hidden': 'true'}), ' Live activity')),
-      events.length ? h('ul', {class: 'mini-list'}, events.map(event => h('li', {},
-        h('button', {class: 'mini-row', type: 'button', onclick: () => { state.liveQuery = event.name; go('live'); }},
-          h('span', {class: `event-mark event--${eventTone(event)}`, 'aria-hidden': 'true'}),
+      h('div', {class: 'card-head'}, h('p', {class: 'label'}, h('span', {class: 'live-dot is-live', 'aria-hidden': 'true'}), ' What’s new')),
+      groups.length ? h('ul', {class: 'mini-list'}, groups.map(group => h('li', {},
+        h('button', {class: 'mini-row', type: 'button', onclick: () => openRow(group)},
+          h('span', {class: `event-mark event--${groupTone(group)}`, 'aria-hidden': 'true'}),
           h('span', {class: 'grow'},
-            h('span', {class: 'name', text: linkTitle(event.name)}),
-            h('span', {class: 'when', text: `${eventWhat(event)} · ${ago(event.at)}`})))))) :
+            h('span', {class: 'name', text: linkTitle(group[0].name)}),
+            h('span', {class: 'when', text: `${visitWhat(group)} · ${ago(group[0].at)}`})),
+          group.some(isFresh) ? h('span', {class: 'chip chip--alert', text: 'New'}) : null)))) :
         h('p', {class: 'fine', text: 'Opens and replies show up here within half a minute of happening.'}),
-      seeAll);
+      h('button', {class: 'link-button', type: 'button', onclick: () => { state.liveQuery = ''; go('live'); }}, 'See all activity', icon('chevron')));
   }
 
   let liveList = null;
@@ -1250,17 +1525,17 @@
       return;
     }
     const days = [];
-    events.forEach(event => {
-      const label = dayLabel(event.at);
-      if (!days.length || days[days.length - 1].label !== label) days.push({label, events: []});
-      days[days.length - 1].events.push(event);
+    groupByVisit(events).forEach(group => {
+      const label = dayLabel(group[0].at);
+      if (!days.length || days[days.length - 1].label !== label) days.push({label, groups: []});
+      days[days.length - 1].groups.push(group);
     });
     liveList.replaceChildren(...days.map(day => h('section', {class: 'day'},
       h('h3', {class: 'day-label', text: day.label}),
-      h('ol', {class: 'events'}, day.events.map((event, index) => {
-        const previous = day.events[index - 1];
-        const continued = Boolean(previous) && nameKey(previous.name) === nameKey(event.name) && (previous.visit || '') === (event.visit || '');
-        return eventItem(event, isFresh(event), continued);
+      h('ol', {class: 'events'}, day.groups.map((group, index) => {
+        const previous = day.groups[index - 1];
+        const continued = Boolean(previous) && nameKey(previous[0].name) === nameKey(group[0].name) && Boolean(group[0].visit) && previous[0].visit === group[0].visit;
+        return eventItem(group, continued);
       })))));
   }
 
@@ -1453,12 +1728,14 @@
       }
     }, LIVE_FILTERS[name].label, h('b', {text: numberFormat.format(all.filter(LIVE_FILTERS[name].test).length)}))));
     const view = h('div', {class: 'view'},
+      h('button', {class: 'link-button back-link', type: 'button', onclick: () => go('overview')}, icon('back'), 'Home'),
       h('div', {class: 'view-head'},
-        h('h2', {class: 'view-title', text: 'Live'}),
-        h('p', {class: 'view-text', text: 'Every open, every page and every reply, newest first. This screen updates itself every 30 seconds while it is open.'})),
+        h('h2', {class: 'view-title', text: 'Activity'}),
+        h('p', {class: 'view-text', text: 'Every visit and every reply, newest first. Tap a name to see that guest. Updates itself every 30 seconds.'})),
       onCardNow,
       statTiles(),
       dayChart(),
+      landingCard(invitations()),
       h('div', {class: 'export-strip'},
         h('button', {class: 'button button--primary button--small', type: 'button', onclick: openExport}, icon('download'), 'Download Excel'),
         state.data.sheetUrl ? h('a', {class: 'button button--small', href: state.data.sheetUrl, target: '_blank', rel: 'noopener'}, icon('sheet'), 'Open the Google Sheet') : null),
@@ -1712,12 +1989,11 @@
     const count = sendCounts(list);
     if (state.emailQuota === null && !state.quotaLoading && !state.emailProblem && count.withEmail) fetchEmailQuota();
     return h('div', {class: 'view send-view'},
-      h('button', {class: 'link-button back-link', type: 'button', onclick: () => go('overview')}, icon('back'), 'Overview'),
       h('div', {class: 'view-head'},
         h('h2', {class: 'view-title', text: 'Send invitations'}),
         h('p', {class: 'view-text', text: state.side === 'all'
-          ? 'Upload your guest list, then send by email, WhatsApp, SMS or a call. Every invitation sent is written to the Sent tab of the sheet.'
-          : `Showing ${SIDE_LABELS[state.side]} only. Sending here sends to these invitations only.`})),
+          ? 'Add your guests, then send by email, WhatsApp, SMS or a call. Every invitation sent is written to the Sent tab of the sheet.'
+          : 'Sending here goes only to the invitations on this side.'})),
       phoneOwnerCard(),
       guestListCard(count),
       count.total ? emailCard(list, count) : null,
@@ -1741,6 +2017,7 @@
         : h('p', {class: 'send-lead', text: 'One row per invitation in Excel: the name as printed on the card, the side, a WhatsApp number and an email.'}),
       count.total ? h('p', {class: 'fine', text: `${numberFormat.format(count.withPhone)} with a WhatsApp number · ${numberFormat.format(count.withEmail)} with an email`}) : null,
       h('div', {class: 'send-actions'},
+        h('button', {class: 'button button--small', type: 'button', onclick: () => openAddGuest()}, icon('plus'), 'Add one guest'),
         h('button', {class: `button button--small${count.total ? '' : ' button--primary'}`, type: 'button', onclick: () => picker.click()},
           icon('upload'), count.total ? 'Upload more' : 'Upload Excel or CSV'),
         h('button', {class: 'button button--small', type: 'button', onclick: downloadTemplate}, icon('download'), 'Get the template')),
@@ -1916,24 +2193,12 @@
         h('i', {class: `dot dot--${side}`}), SIDE_NAMES[side]))));
   }
 
+  // Choosing the phone no longer narrows the lists to that side: a side picked for you hid the other family's guests.
   function choosePhoneOwner(side) {
     state.phoneOwner = side;
-    if (!side) {
-      forget('phoneOwner');
-      renderKeepingPlace();
-      return;
-    }
-    remember('phoneOwner', side);
-    state.ownerSideApplied = true;
-    setSide(side);
-  }
-
-  // Each phone opens Send invitations on its own side once per visit; the side switch still works after that.
-  function openOwnSide() {
-    if (state.ownerSideApplied || !state.phoneOwner) return;
-    state.ownerSideApplied = true;
-    state.side = state.phoneOwner;
-    remember('side', state.phoneOwner);
+    if (side) remember('phoneOwner', side);
+    else forget('phoneOwner');
+    renderKeepingPlace();
   }
 
   // ---------- SMS ----------
@@ -2188,68 +2453,6 @@
     }
   }
 
-  // ---------- replies ----------
-
-  const REPLY_FILTERS = {
-    all: {label: 'All', test: () => true},
-    coming: {label: 'Coming', test: reply => reply.attending},
-    declined: {label: 'Can’t come', test: reply => !reply.attending},
-    notes: {label: 'With a note', test: reply => Boolean(reply.note)},
-    offList: {label: 'Not on list', test: reply => !reply.onList}
-  };
-
-  function replyItem(reply) {
-    const title = reply.onList ? reply.invitation : reply.name;
-    const changed = reply.submissions > 1 ? `changed ${reply.submissions === 2 ? 'once' : `${reply.submissions - 1} times`}` : '';
-    return h('li', {class: 'item'},
-      h('div', {class: 'item-top'}, h('div', {class: 'item-who'}, avatar(title, reply.side), h('p', {class: 'item-name', text: title})), replyStatus(reply)),
-      h('p', {class: 'item-meta'},
-        state.side === 'all' ? sideTag(reply.side) : null,
-        h('span', {text: `Replied ${ago(reply.updatedAt)}`}),
-        changed ? h('span', {text: changed}) : null,
-        reply.onList && nameKey(reply.name) !== nameKey(reply.invitation) ? h('span', {text: `as ${reply.name}`}) : null,
-        reply.onList ? null : h('span', {class: 'chip chip--alert', text: reply.invitation ? 'Name not on list' : 'Link without a name'})),
-      reply.guests.length
-        ? h('ul', {class: 'guests'}, reply.guests.map(guest => h('li', {}, h('span', {text: guest.name}), h('span', {class: 'meal-tag', text: guest.meal}))))
-        : reply.attending && reply.guestsText ? h('p', {class: 'gift-detail', text: reply.guestsText}) : null,
-      reply.note ? h('p', {class: 'note', text: `“${reply.note}”`}) : null);
-  }
-
-  let replyList = null;
-  function renderReplyList() {
-    if (!replyList || !replyList.isConnected) return;
-    const list = replies().filter(REPLY_FILTERS[state.replyFilter].test)
-      .filter(reply => matches(state.replyQuery, reply.name, reply.invitation, reply.guestsText, reply.note));
-    replyList.replaceChildren(...(list.length ? list.map(replyItem) : [h('li', {class: 'empty'},
-      h('p', {class: 'empty-title', text: replies().length ? 'No match' : 'No replies yet'}),
-      h('p', {text: replies().length ? 'Try another filter or name.' : 'They show up here the moment someone answers.'}))]));
-  }
-
-  function renderReplies() {
-    const all = replies();
-    replyList = h('ul', {class: 'list'});
-    const filterKeys = Object.keys(REPLY_FILTERS).filter(name => name !== 'offList' || all.some(REPLY_FILTERS.offList.test));
-    if (!filterKeys.includes(state.replyFilter)) state.replyFilter = 'all';
-    const filters = h('div', {class: 'filters', role: 'group', 'aria-label': 'Show'}, filterKeys.map(name => h('button', {
-      class: 'filter', type: 'button', 'aria-pressed': String(state.replyFilter === name),
-      onclick: event => {
-        state.replyFilter = name;
-        event.currentTarget.parentNode.querySelectorAll('.filter').forEach(button => button.setAttribute('aria-pressed', String(button === event.currentTarget)));
-        renderReplyList();
-      }
-    }, REPLY_FILTERS[name].label, h('b', {text: all.filter(REPLY_FILTERS[name].test).length}))));
-    const view = h('div', {class: 'view'},
-      h('div', {class: 'view-head'},
-        h('h2', {class: 'view-title', text: all.length ? plural(all.length, 'reply', 'replies') : 'Replies'}),
-        h('p', {class: 'view-text', text: 'Newest first. Each household’s latest answer.'})),
-      h('div', {class: 'tools'},
-        all.length > 6 || state.replyQuery ? searchBox(state.replyQuery, 'Search names, guests, notes', value => { state.replyQuery = value; renderReplyList(); }) : null,
-        filters),
-      replyList);
-    queueMicrotask(renderReplyList);
-    return view;
-  }
-
   // ---------- gifts ----------
 
   function giftItem(gift) {
@@ -2460,7 +2663,7 @@
     forget('phoneOwner');
     forget('calling');
     Object.assign(state, {data: null, fetchedAt: 0, signature: '', liveOk: false, exportData: null, freshKeys: new Set(),
-      phoneOwner: '', ownerSideApplied: false, calling: null, callFor: ''});
+      phoneOwner: '', calling: null, callFor: '', guestOpen: '', guestToOpenAfterLoad: ''});
     showConnect(hadPassword ? {message: 'Logged out of this phone.'} : {mode: 'link', message: 'Logged out. Paste the link from the Summary tab of the RSVP sheet to come back.'});
   }
 
@@ -2536,9 +2739,8 @@
     }
     document.querySelectorAll('.sides button').forEach(button => button.addEventListener('click', () => setSide(button.dataset.side)));
     document.querySelectorAll('.tabs button').forEach(button => button.addEventListener('click', () => {
-      state.waitingQuery = '';
-      state.replyQuery = '';
-      state.openedQuery = '';
+      state.guestQuery = '';
+      state.guestFilter = 'all';
       go(button.dataset.view);
     }));
     $('refresh').addEventListener('click', () => load());
@@ -2565,6 +2767,13 @@
     $('call-form').addEventListener('change', () => { $('call-error').hidden = true; });
     $('call-close').addEventListener('click', () => $('call-dialog').close());
     $('call-dialog').addEventListener('click', event => { if (event.target === $('call-dialog')) $('call-dialog').close(); });
+    $('guest-dialog').addEventListener('close', () => { state.guestOpen = ''; });
+    $('guest-dialog').addEventListener('click', event => { if (event.target === $('guest-dialog')) $('guest-dialog').close(); });
+    $('add-guest-form').addEventListener('submit', saveAddGuest);
+    $('add-guest-form').elements.name.addEventListener('input', noteKnownGuest);
+    $('add-guest-form').addEventListener('input', event => { if (event.target.name !== 'name') $('add-guest-error').hidden = true; });
+    $('add-guest-close').addEventListener('click', () => $('add-guest-dialog').close());
+    $('add-guest-dialog').addEventListener('click', event => { if (event.target === $('add-guest-dialog')) $('add-guest-dialog').close(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') noteCallerLeft();
       if (document.visibilityState === 'visible') askHowCallWent();
@@ -2587,8 +2796,7 @@
       } catch (error) { forget('snapshot'); }
     }
     showApp();
-    if (state.view === 'live') state.liveSeenAtOnEnter = stored('liveSeenAt');
-    if (state.view === 'send') openOwnSide();
+    if (ACTIVITY_VIEWS.includes(state.view)) state.liveSeenAtOnEnter = stored('liveSeenAt');
     render();
     load().then(askHowCallWent);
   }
