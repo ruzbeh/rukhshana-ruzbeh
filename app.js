@@ -86,9 +86,13 @@
 
   // ---------- guest ----------
   const cleanName = value => String(value || '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 360);
+  const NAME_JOINING_WORDS = /^(and|of|with)$/i;
+  const capitalizeLowercaseName = name => /\p{Lu}/u.test(name) ? name
+    : name.replace(/[^\s&;-]+/g, (word, offset) => offset && NAME_JOINING_WORDS.test(word) ? word : word[0].toUpperCase() + word.slice(1));
+  const guestName = value => capitalizeLowercaseName(cleanName(value));
   const params = new URLSearchParams(location.search);
-  const guest = cleanName(params.get('guest') || params.get('g') || params.get('to'));
-  const invitees = params.getAll('guest').length > 1 ? params.getAll('guest').map(cleanName).filter(Boolean) : guest.split(/\s*(?:;|\n)\s*/).filter(Boolean);
+  const guest = guestName(params.get('guest') || params.get('g') || params.get('to'));
+  const invitees = params.getAll('guest').length > 1 ? params.getAll('guest').map(guestName).filter(Boolean) : guest.split(/\s*(?:;|\n)\s*/).filter(Boolean);
   if (guest) {
     $('env-for').hidden = false;
     $('env-name').textContent = guest;

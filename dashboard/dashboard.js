@@ -8,6 +8,10 @@
   const WEDDING_WHEN = 'Friday, 26 February 2027 · 6 PM';
   const WEDDING_VENUE = 'Albless Baug, Charni Road East, Mumbai';
   const SMS_WHEN = 'Fri 26 Feb 2027, 6 PM';
+  const NAME_JOINING_WORDS = /^(and|of|with)$/i;
+  const capitalizeLowercaseName = name => /\p{Lu}/u.test(name) ? name
+    : name.replace(/[^\s&-]+/g, (word, offset) => offset && NAME_JOINING_WORDS.test(word) ? word : word[0].toUpperCase() + word.slice(1));
+  const greetingName = invitation => capitalizeLowercaseName(invitation.name.replace(/^the\s+/i, ''));
   const STORE = 'wedding-dashboard:';
   const LIVE_EVERY_MS = 30 * 1000;
   const SIDE_LABELS = {all: 'Everyone', ruzbeh: 'Ruzbeh’s side', rukhshana: 'Rukhshana’s side', unassigned: 'No side set'};
@@ -949,7 +953,7 @@
   // ---------- waiting ----------
 
   function reminderText(invitation) {
-    return `Hello ${invitation.name.replace(/^the\s+/i, '')}! A gentle reminder from ${SIGNATURE_BY_SIDE[invitation.side] || SIGNATURE_BY_SIDE.unassigned}: `
+    return `Hello ${greetingName(invitation)}! A gentle reminder from ${SIGNATURE_BY_SIDE[invitation.side] || SIGNATURE_BY_SIDE.unassigned}: `
       + `we would love to know if you can join us on ${WEDDING_LABEL}. You can reply on your invitation here: ${invitation.link}`;
   }
 
@@ -1654,18 +1658,18 @@
     return '';
   }
 
+  // Plain text only: in the owner's 12 Dec screenshot every emoji above U+FFFF from a wa.me link arrived as a "?" diamond.
   function inviteText(invitation) {
     const couple = coupleFor(invitation.side);
     return [
-      `Dear ${invitation.name.replace(/^the\s+/i, '')},`,
+      `Dear ${greetingName(invitation)},`,
       '',
-      'With joy in our hearts, we invite you to our wedding 💐',
+      'With joy in our hearts, we invite you to our wedding.',
       '',
-      `*${couple}*`,
-      `🗓️ *${WEDDING_WHEN}*`,
-      `📍 ${WEDDING_VENUE}`,
+      `*${WEDDING_WHEN}*`,
+      WEDDING_VENUE,
       '',
-      'Your invitation is ready. Tap the link to open it (sound on, it has music 🎶) and let us know if you can join us 💌',
+      'Please open your invitation and let us know if you can join us:',
       invitation.link,
       '',
       'With love,',
@@ -1677,7 +1681,7 @@
   function smsText(invitation) {
     const couple = coupleFor(invitation.side);
     return [
-      `Dear ${invitation.name.replace(/^the\s+/i, '')},`,
+      `Dear ${greetingName(invitation)},`,
       `With joy, we invite you to our wedding on ${SMS_WHEN} at ${WEDDING_VENUE}.`,
       `Your invitation and RSVP: ${invitation.link}`,
       `With love, ${couple}`
