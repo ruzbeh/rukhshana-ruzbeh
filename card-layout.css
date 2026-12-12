@@ -98,7 +98,7 @@
 .print-details .print-day{top:22.3%}
 .print-details .print-date{top:25%;height:7.5%}
 .print-details .print-date b{font-size:calc(11.5 * var(--w))}
-.print-parsi-date{left:8%;top:33.5%;width:84%;font-size:max(10px,calc(3.55 * var(--w)));line-height:1.2;font-weight:600;white-space:nowrap;color:var(--ink)}
+.print-parsi-date{left:8%;top:33.5%;width:84%;font-size:max(10px,calc(3.95 * var(--w)));line-height:1.2;font-weight:600;white-space:nowrap;color:var(--ink)}
 .print-details .print-time{top:37%;font-size:max(14px,calc(4.7 * var(--w)));line-height:1.2}
 .print-details .print-venue{top:41.5%;font-size:max(16px,calc(5.5 * var(--w)));line-height:1.1}
 .print-details .print-address{top:46%;font-size:max(11px,calc(4 * var(--w)));line-height:1.2}

@@ -195,7 +195,7 @@
   parentsStill.hidden = !parentsPresenting;
   if (parentPresentation) {
     parentsStill.src = parentPresentation.still;
-    parentsStill.alt = `${parentPresentation.name}’s parents warmly presenting your invitation`;
+    parentsStill.alt = `${parentPresentation.name}’s parents warmly presenting the wedding invite`;
     parentsStill.classList.toggle('is-portrait', host === 'rukhshana');
     const video = $('parents-delivery');
     video.poster = parentPresentation.poster;
