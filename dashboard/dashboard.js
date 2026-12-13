@@ -1241,6 +1241,8 @@
       if (!number && !invitation.email) main.push(h('button', {class: 'button button--primary', type: 'button', onclick: () => openAddGuest({name: invitation.name, side: invitation.side})}, icon('plus'), 'Add a number or email'));
     } else if (!replied) {
       if (number) main.push(whatsappLink('Remind on WhatsApp', number, reminderText(invitation), () => markReminded(invitation, renderKeepingPlace)));
+      if (number) more.push(h('a', {class: 'button button--small', href: `https://wa.me/${number}?text=${encodeURIComponent(inviteText(invitation))}`,
+        target: '_blank', rel: 'noopener', onclick: () => markWhatsAppSent(invitation)}, icon('chat'), 'Resend invite'));
       else main.push(h('button', {class: 'button button--primary', type: 'button', onclick: async () => {
         if (await copyText(reminderText(invitation))) { toast('Reminder copied. Paste it in a message.'); markReminded(invitation, renderKeepingPlace); }
       }}, icon('copy'), 'Copy a reminder'));
@@ -2142,7 +2144,7 @@
       pending.length > shown.length ? h('button', {class: 'link-button', type: 'button',
         onclick: () => { state.whatsappAll = true; renderKeepingPlace(); }}, `Show all ${numberFormat.format(pending.length)}`) : null,
       !pending.length && count.withPhone ? h('p', {class: 'fine', text: 'Everyone with a WhatsApp number is done.'}) : null,
-      done.length ? h('details', {class: 'send-done'}, h('summary', {text: `Done (${numberFormat.format(done.length)})`}),
+      done.length ? h('details', {class: 'send-done'}, h('summary', {text: `Sent (${numberFormat.format(done.length)}) · send again`}),
         h('ul', {class: 'send-list'}, done.map(item => whatsappRow(item, true)))) : null);
   }
 
@@ -2154,7 +2156,7 @@
     return h('li', {class: 'send-row'},
       h('span', {class: 'grow'}, h('span', {class: 'name', text: invitation.name}), h('span', {class: 'when'}, ...meta)),
       h('a', {class: `button button--small${again ? '' : ' button--whatsapp'}`, href: `https://wa.me/${number}?text=${encodeURIComponent(inviteText(invitation))}`,
-        target: '_blank', rel: 'noopener', onclick: () => markWhatsAppSent(invitation)}, icon('chat'), again ? 'Again' : 'Send'));
+        target: '_blank', rel: 'noopener', onclick: () => markWhatsAppSent(invitation)}, icon('chat'), again ? 'Resend' : 'Send'));
   }
 
   // The list re-draws a moment after the tap, so WhatsApp opens first and the next guest is on top on the way back.
@@ -2220,7 +2222,7 @@
       pending.length > shown.length ? h('button', {class: 'link-button', type: 'button',
         onclick: () => { state.smsAll = true; renderKeepingPlace(); }}, `Show all ${numberFormat.format(pending.length)}`) : null,
       !pending.length && count.withPhone ? h('p', {class: 'fine', text: 'Everyone with a phone number has had a text.'}) : null,
-      done.length ? h('details', {class: 'send-done'}, h('summary', {text: `Done (${numberFormat.format(done.length)})`}),
+      done.length ? h('details', {class: 'send-done'}, h('summary', {text: `Sent (${numberFormat.format(done.length)}) · send again`}),
         h('ul', {class: 'send-list'}, done.map(item => smsRow(item, true)))) : null,
       count.withPhone ? h('p', {class: 'fine', text: 'Most Indian plans allow 100 texts a day, and each invitation counts as 2. Use your phone for this; a computer may not open Messages.'}) : null);
   }
@@ -2233,7 +2235,7 @@
     return h('li', {class: 'send-row'},
       h('span', {class: 'grow'}, h('span', {class: 'name', text: invitation.name}), h('span', {class: 'when'}, ...meta)),
       h('a', {class: `button button--small${again ? '' : ' button--primary'}`, href: smsHref(invitation),
-        onclick: () => markSmsSent(invitation)}, icon('sms'), again ? 'Again' : 'Text'));
+        onclick: () => markSmsSent(invitation)}, icon('sms'), again ? 'Resend' : 'Text'));
   }
 
   function markSmsSent(invitation) {
