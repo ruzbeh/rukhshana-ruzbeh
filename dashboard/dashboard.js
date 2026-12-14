@@ -75,7 +75,11 @@
     guestToOpenAfterLoad: '',
     giftFilter: 'open',
     liveFilter: 'all',
-    liveQuery: ''
+    liveQuery: '',
+    selecting: false,
+    selected: new Set(),
+    queue: null,
+    editing: ''
   };
 
   function firstView(storedView) {
@@ -207,6 +211,32 @@
       const pending = demoData.invitations.filter(item => item.email && !(item.sent && item.sent.email) && (!wanted || wanted.has(nameKey(item.name))));
       pending.slice(0, 20).forEach(item => Object.assign(demoSent(item), {email: new Date().toISOString(), emailError: ''}));
       return {ok: true, sent: Math.min(20, pending.length), failed: [], left: Math.max(0, pending.length - 20), quota: 80};
+    }
+    if (action === 'removeGuests') {
+      const keys = new Set(extra.names.map(nameKey));
+      const removed = demoData.invitations.filter(item => keys.has(nameKey(item.name)));
+      if (!removed.length) throw new Error('Those names are not on the Invites tab');
+      demoData.removed = [...(demoData.removed || []), ...removed];
+      demoData.invitations = demoData.invitations.filter(item => !keys.has(nameKey(item.name)));
+      return {ok: true, removed: removed.map(item => item.name)};
+    }
+    if (action === 'restoreGuests') {
+      const keys = new Set(extra.names.map(nameKey));
+      const back = (demoData.removed || []).filter(item => keys.has(nameKey(item.name))
+        && !demoData.invitations.some(known => nameKey(known.name) === nameKey(item.name)));
+      demoData.removed = (demoData.removed || []).filter(item => !keys.has(nameKey(item.name)));
+      demoData.invitations.push(...back);
+      return {ok: true, restored: back.map(item => item.name)};
+    }
+    if (action === 'editGuest') {
+      const input = extra.guest;
+      const known = demoData.invitations.find(item => nameKey(item.name) === nameKey(input.name));
+      if (!known) throw new Error('That invitation is not on the Invites tab');
+      if (input.newName && demoData.invitations.some(item => item !== known && nameKey(item.name) === nameKey(input.newName))) {
+        throw new Error('That name is already on your list');
+      }
+      Object.assign(known, {name: input.newName || known.name, side: input.side || 'unassigned', phone: input.phone, email: input.email});
+      return {ok: true, guest: {name: known.name, side: known.side, phone: known.phone, email: known.email}};
     }
     if (action === 'importGuests') {
       let added = 0;
@@ -364,6 +394,8 @@
     sms: '<path d="M5 5.5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5v-3.5H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>',
     back: '<path d="m15 6-6 6 6 6"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    edit: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/>',
+    trash: '<path d="M5 7.5h14M10 7.5V5.5h4v2M7 7.5l1 11.5h8l1-11.5"/>',
     sparkle: '<path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/><path d="M18.5 15.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3z"/>'
   };
 
@@ -425,10 +457,13 @@
   }
 
   let toastTimer = 0;
-  function toast(message, {tone = '', detail = ''} = {}) {
+  function toast(message, {tone = '', detail = '', action = null} = {}) {
     const node = $('toast');
     node.className = `toast${tone ? ` toast--${tone}` : ''}`;
-    if (tone) {
+    if (action) {
+      node.replaceChildren(h('span', {class: 'toast-text', text: message}),
+        h('button', {class: 'toast-action', type: 'button', onclick: () => { node.hidden = true; action.run(); }}, action.label));
+    } else if (tone) {
       node.replaceChildren(
         h('span', {class: 'toast-icon', 'aria-hidden': 'true'}, icon(tone === 'yes' ? 'sparkle' : 'mail')),
         h('span', {class: 'toast-text'}, h('b', {text: message}), detail ? h('small', {text: detail}) : null),
@@ -441,7 +476,7 @@
     void node.offsetWidth;
     node.style.animation = '';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { node.hidden = true; }, tone ? 5000 : 3200);
+    toastTimer = setTimeout(() => { node.hidden = true; }, action ? 7000 : tone ? 5000 : 3200);
   }
 
   async function copyText(text) {
@@ -526,6 +561,7 @@
 
   function renderChrome() {
     document.body.classList.toggle('is-home', state.view === 'overview');
+    document.body.classList.toggle('is-selecting', state.selecting && state.view === 'guests');
     $('countdown').textContent = `${countdownText()} · ${WEDDING_LABEL.replace(/^\w+ /, '')}`;
     document.querySelectorAll('.sides button').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.side === state.side));
@@ -589,6 +625,7 @@
     if (view === 'send' && state.view !== 'send') {
       Object.assign(state, {emailQuota: null, emailProblem: '', whatsappAll: false, smsAll: false, callsAll: false});
     }
+    if (view !== 'guests') Object.assign(state, {selecting: false, selected: new Set()});
     state.view = view;
     remember('view', view);
     render();
@@ -1047,6 +1084,15 @@
   }
 
   function guestItem(row) {
+    if (state.selecting) {
+      const picked = state.selected.has(row.key);
+      return h('li', {}, h('button', {class: 'guest-row guest-row--pick', type: 'button', role: 'checkbox', 'aria-checked': String(picked),
+        disabled: !row.invitation, onclick: () => togglePick(row.key)},
+        h('span', {class: 'pick', 'aria-hidden': 'true'}, icon('check')),
+        avatar(row.name, row.side),
+        h('span', {class: 'grow'}, h('span', {class: 'name', text: linkTitle(row.name)}), h('span', {class: 'when', text: guestLine(row)})),
+        guestChip(row)));
+    }
     return h('li', {},
       h('button', {class: 'guest-row', type: 'button', onclick: () => openGuest(row.key)},
         avatar(row.name, row.side),
@@ -1057,11 +1103,15 @@
   const guestMatches = row => matches(state.guestQuery, row.name, row.invitation && row.invitation.phone,
     row.reply && row.reply.name, row.reply && row.reply.guestsText, row.reply && row.reply.note);
 
+  function visibleGuestRows() {
+    const order = CHASE_FILTERS.includes(state.guestFilter) ? chaseFirst : state.guestFilter === 'all' ? byName : newestFirst;
+    return guestRows().filter(GUEST_FILTERS[state.guestFilter].test).filter(guestMatches).sort(order);
+  }
+
   let guestList = null;
   function renderGuestList() {
     if (!guestList || !guestList.isConnected) return;
-    const order = CHASE_FILTERS.includes(state.guestFilter) ? chaseFirst : state.guestFilter === 'all' ? byName : newestFirst;
-    const rows = guestRows().filter(GUEST_FILTERS[state.guestFilter].test).filter(guestMatches).sort(order);
+    const rows = visibleGuestRows();
     guestList.replaceChildren(...(rows.length ? rows.map(guestItem) : [h('li', {class: 'guest-empty'},
       h('p', {class: 'empty-title', text: state.guestQuery ? 'No match' : 'Nobody here'}),
       h('p', {text: state.guestQuery ? 'Try another name, or All.' : 'Try another filter.'}))]));
@@ -1077,6 +1127,7 @@
         state.guestFilter = name;
         event.currentTarget.parentNode.querySelectorAll('.filter').forEach(button => button.setAttribute('aria-pressed', String(button === event.currentTarget)));
         renderGuestList();
+        renderSelection();
       }
     }, GUEST_FILTERS[name].label, h('b', {text: numberFormat.format(all.filter(GUEST_FILTERS[name].test).length)}))));
     const listed = all.filter(row => !row.offList).length;
@@ -1086,17 +1137,227 @@
       if (pressed && filters.isConnected) filters.scrollLeft = Math.max(0, pressed.offsetLeft - filters.offsetLeft - 16);
     });
     const view = h('div', {class: 'view'},
-      h('div', {class: 'view-head view-head--action'},
+      h('div', {class: 'view-head view-head--action view-head--guests'},
         h('div', {},
           h('h2', {class: 'view-title', text: 'Guests'}),
           h('p', {class: 'view-text', text: listed ? `${plural(listed, 'invitation')} on your list. Tap a name to remind, call or see what they opened.` : 'Your guest list, with who opened and who replied.'})),
-        h('button', {class: 'button button--primary button--small', type: 'button', onclick: () => openAddGuest()}, icon('plus'), 'Add')),
+        h('div', {class: 'head-actions'},
+          listed && !state.selecting ? h('button', {class: 'button button--small', type: 'button', onclick: startSelecting}, icon('check'), 'Select') : null,
+          h('button', {class: 'button button--primary button--small', type: 'button', onclick: () => openAddGuest()}, icon('plus'), 'Add'))),
       all.length ? h('div', {class: 'tools'},
-        searchBox(state.guestQuery, 'Search names, guests, notes', value => { state.guestQuery = value; renderGuestList(); }),
+        state.selecting ? selectionBar : null,
+        searchBox(state.guestQuery, 'Search names, guests, notes', value => { state.guestQuery = value; renderGuestList(); renderSelection(); }),
         filters) : null,
-      all.length ? h('section', {class: 'card guest-card'}, guestList) : noGuestsYet());
-    queueMicrotask(renderGuestList);
+      all.length ? h('section', {class: 'card guest-card'}, guestList) : noGuestsYet(),
+      state.selecting ? selectionActions : null);
+    queueMicrotask(() => { renderGuestList(); renderSelection(); });
     return view;
+  }
+
+  // ---------- select, send to many, remove ----------
+
+  const fill = (node, ...children) => node.replaceChildren(...children.filter(Boolean));
+  const selectionBar = h('div', {class: 'select-bar', role: 'group', 'aria-label': 'Selection'});
+  const selectionActions = h('div', {class: 'select-actions', role: 'group', 'aria-label': 'With the selected guests'});
+
+  function startSelecting() {
+    Object.assign(state, {selecting: true, selected: new Set()});
+    renderKeepingPlace();
+  }
+
+  function stopSelecting() {
+    Object.assign(state, {selecting: false, selected: new Set()});
+    renderKeepingPlace();
+  }
+
+  function togglePick(key) {
+    if (state.selected.has(key)) state.selected.delete(key);
+    else state.selected.add(key);
+    renderGuestList();
+    renderSelection();
+  }
+
+  const pickedInvitations = () => [...state.selected].map(findGuestRow).filter(row => row && row.invitation).map(row => row.invitation);
+
+  function renderSelection() {
+    if (!selectionBar.isConnected) return;
+    const picked = pickedInvitations();
+    const visible = visibleGuestRows().filter(row => row.invitation);
+    const everyVisiblePicked = visible.length > 0 && visible.every(row => state.selected.has(row.key));
+    fill(selectionBar,
+      h('b', {text: picked.length ? `${numberFormat.format(picked.length)} selected` : 'Tick the names'}),
+      visible.length ? h('button', {class: 'link-button', type: 'button', onclick: () => {
+        visible.forEach(row => (everyVisiblePicked ? state.selected.delete(row.key) : state.selected.add(row.key)));
+        renderGuestList();
+        renderSelection();
+      }}, everyVisiblePicked ? 'Clear' : `Select all ${numberFormat.format(visible.length)}`) : null,
+      h('button', {class: 'link-button', type: 'button', onclick: stopSelecting}, 'Done'));
+    const withWhatsApp = picked.filter(item => whatsappNumber(item.phone));
+    const toEmail = picked.filter(item => item.email && !sentBy(item, 'email'));
+    selectionActions.hidden = !picked.length;
+    fill(selectionActions,
+      h('button', {class: 'button button--whatsapp', type: 'button', disabled: !withWhatsApp.length, onclick: () => openQueue(withWhatsApp)},
+        icon('chat'), `WhatsApp ${numberFormat.format(withWhatsApp.length)}`),
+      toEmail.length ? h('button', {class: 'button button--on-band', type: 'button', disabled: Boolean(state.sending),
+        onclick: () => sendEmails(toEmail, toEmail.length, toEmail.map(item => item.name))}, icon('mail'), `Email ${numberFormat.format(toEmail.length)}`) : null,
+      h('button', {class: 'button button--on-band button--remove', type: 'button', onclick: () => confirmRemove(picked)}, icon('trash'), 'Remove'));
+  }
+
+  // WhatsApp opens one chat per tap and a page can't open several at once, so many guests go out one tap at a time.
+  function openQueue(invitations) {
+    const remindable = invitations.filter(item => !item.replied);
+    const startOnReminder = remindable.length > 0 && invitations.every(item => invitedAt(item));
+    state.queue = {names: invitations.map(item => item.name), handled: new Set(), mode: startOnReminder ? 'remind' : 'invite', sent: 0, skipped: 0, advancing: false};
+    renderQueue();
+    $('queue-dialog').showModal();
+  }
+
+  const QUEUE_DOTS_UP_TO = 12;
+
+  // Guests who already replied get no reminder, the same as on their guest card.
+  const queueNames = queue => (queue.mode === 'remind'
+    ? queue.names.filter(name => { const invitation = findInvitation(name); return !(invitation && invitation.replied); })
+    : queue.names);
+
+  function queueStatus(invitation) {
+    if (invitation.replied) return invitation.attending ? 'replied: coming' : 'replied: can’t come';
+    return invitedAt(invitation) ? `invited ${ago(invitedAt(invitation))}` : 'not sent yet';
+  }
+
+  function renderQueue() {
+    const queue = state.queue;
+    if (!queue) return;
+    const active = queueNames(queue);
+    const pending = active.filter(name => !queue.handled.has(nameKey(name)));
+    const close = h('button', {class: 'icon-button', type: 'button', 'aria-label': 'Close', onclick: () => $('queue-dialog').close()}, icon('close'));
+    if (!pending.length) {
+      const leftOut = queue.names.length - active.length;
+      fill($('queue-body'),
+        h('div', {class: 'sheet-head'}, h('div', {},
+          h('p', {class: 'label', text: 'WhatsApp'}),
+          h('h2', {id: 'queue-title', text: queue.sent ? `${plural(queue.sent, 'chat')} opened` : 'Nothing sent'})), close),
+        h('p', {class: 'fine', text: [
+          queue.skipped ? `${plural(queue.skipped, 'name')} skipped.` : '',
+          leftOut ? `${plural(leftOut, 'guest')} already replied, so no reminder.` : '',
+          !queue.skipped && !leftOut ? 'That was everyone you picked.' : ''].filter(Boolean).join(' ')}),
+        h('div', {class: 'sheet-actions'}, h('button', {class: 'button button--primary', type: 'button', onclick: () => $('queue-dialog').close()}, 'Done')));
+      return;
+    }
+    const current = pending[0];
+    const invitation = findInvitation(current);
+    const number = invitation && whatsappNumber(invitation.phone);
+    if (!number) {
+      queue.handled.add(nameKey(current));
+      queue.skipped++;
+      renderQueue();
+      return;
+    }
+    const message = queue.mode === 'invite' ? inviteText(invitation) : reminderText(invitation);
+    const position = active.length - pending.length + 1;
+    const skip = () => {
+      if (queue.advancing) return;
+      queue.handled.add(nameKey(current));
+      queue.skipped++;
+      renderQueue();
+    };
+    fill($('queue-body'),
+      h('div', {class: 'sheet-head'}, h('div', {},
+        h('p', {class: 'label', text: `WhatsApp · ${numberFormat.format(position)} of ${numberFormat.format(active.length)}`}),
+        h('h2', {id: 'queue-title', text: 'Send one by one'})), close),
+      h('div', {class: 'segmented', role: 'group', 'aria-label': 'Which message'}, [['invite', 'Invitation'], ['remind', 'Reminder']].map(([mode, label]) =>
+        h('button', {type: 'button', 'aria-pressed': String(queue.mode === mode), onclick: () => { queue.mode = mode; renderQueue(); }}, label))),
+      h('div', {class: 'queue-who'}, avatar(invitation.name, invitation.side),
+        h('div', {class: 'grow'},
+          h('p', {class: 'name', text: linkTitle(invitation.name)}),
+          h('p', {class: 'when', text: [SIDE_NAMES[invitation.side], invitation.phone, queueStatus(invitation)].filter(Boolean).join(' · ')}))),
+      h('p', {class: 'queue-message', text: message}),
+      h('a', {class: 'button button--whatsapp queue-open', href: `https://wa.me/${number}?text=${encodeURIComponent(message)}`,
+        target: '_blank', rel: 'noopener', onclick: event => sendFromQueue(invitation, event)}, icon('chat'), 'Open WhatsApp'),
+      active.length <= QUEUE_DOTS_UP_TO ? h('div', {class: 'queue-dots', 'aria-hidden': 'true'},
+        active.map(name => h('i', {class: name === current ? 'is-now' : queue.handled.has(nameKey(name)) ? 'is-done' : ''}))) : null,
+      h('p', {class: 'queue-next'}, pending[1] ? `Next: ${linkTitle(pending[1])} · ` : 'Last one · ',
+        h('button', {class: 'link-button', type: 'button', onclick: skip}, 'Skip')));
+  }
+
+  // The next name shows a moment after the tap, so WhatsApp opens first and the next guest is ready on the way back.
+  // A second tap before then would log the same guest twice, so it is ignored.
+  function sendFromQueue(invitation, event) {
+    const queue = state.queue;
+    if (!queue || queue.advancing) {
+      event.preventDefault();
+      return;
+    }
+    queue.advancing = true;
+    if (queue.mode === 'invite') markWhatsAppSent(invitation);
+    else markReminded(invitation, renderKeepingPlace);
+    queue.sent++;
+    setTimeout(() => {
+      if (state.queue !== queue) return;
+      queue.handled.add(nameKey(invitation.name));
+      queue.advancing = false;
+      renderQueue();
+    }, 700);
+  }
+
+  function confirmRemove(invitations) {
+    if (!invitations.length) return;
+    const names = invitations.map(item => item.name);
+    const count = invitations.length;
+    const shown = invitations.slice(0, 8).map(item => linkTitle(item.name)).join(', ') + (count > 8 ? ` and ${numberFormat.format(count - 8)} more` : '');
+    const replied = invitations.filter(item => item.replied);
+    const repliedText = !replied.length ? ''
+      : replied.length === 1
+        ? `${linkTitle(replied[0].name)} already replied (${replied[0].attending ? `coming, ${plural(replied[0].partySize || 1, 'guest')}` : 'can’t come'}). Their reply still counts in the totals.`
+        : `${numberFormat.format(replied.length)} of them already replied. Their replies still count in the totals.`;
+    const removeButton = h('button', {class: 'button button--danger', type: 'button', onclick: () => removeConfirmed(names, removeButton)},
+      `Remove ${numberFormat.format(count)}`);
+    fill($('remove-body'),
+      h('div', {class: 'sheet-head'}, h('div', {},
+        h('p', {class: 'label', text: 'Remove'}),
+        h('h2', {id: 'remove-title', text: count === 1 ? `Remove ${linkTitle(names[0])} from your list?` : `Remove ${numberFormat.format(count)} from your list?`})),
+        h('button', {class: 'icon-button', type: 'button', 'aria-label': 'Close', onclick: () => $('remove-dialog').close()}, icon('close'))),
+      count > 1 ? h('p', {class: 'remove-names', text: shown}) : null,
+      repliedText ? h('p', {class: 'remove-warn', text: repliedText}) : null,
+      h('p', {class: 'fine', text: 'They move to a Removed tab in your sheet. Undo puts them back as they were. Added again later, their sends, opens and reply come back, but the number and email need typing again.'}),
+      invitations.some(item => invitedAt(item) && !item.replied)
+        ? h('p', {class: 'fine', text: 'A link already sent still opens the card. If they reply, it counts under “not on your list”.'}) : null,
+      h('div', {class: 'sheet-actions sheet-actions--stack'}, removeButton,
+        h('button', {class: 'link-button', type: 'button', onclick: () => $('remove-dialog').close()}, 'Keep them')));
+    $('remove-dialog').showModal();
+  }
+
+  async function removeConfirmed(names, button) {
+    button.disabled = true;
+    button.textContent = 'Removing…';
+    try {
+      const reply = await call('removeGuests', {names, by: state.phoneOwner});
+      const gone = new Set(reply.removed.map(nameKey));
+      ['remove-dialog', 'add-guest-dialog', 'guest-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
+      state.selected = new Set([...state.selected].filter(key => !gone.has(key.replace(/^list:/, ''))));
+      state.data.invitations = state.data.invitations.filter(item => !gone.has(nameKey(item.name)));
+      renderKeepingPlace();
+      toast(`Removed ${reply.removed.length === 1 ? linkTitle(reply.removed[0]) : plural(reply.removed.length, 'guest')}`,
+        {action: {label: 'Undo', run: () => undoRemove(reply.removed)}});
+      load({quiet: true});
+    } catch (error) {
+      if (error.locked) { $('remove-dialog').close(); load(); return; }
+      toast(`Couldn’t remove: ${error.message}`);
+      button.disabled = false;
+      button.textContent = `Remove ${numberFormat.format(names.length)}`;
+    }
+  }
+
+  async function undoRemove(names) {
+    try {
+      const reply = await call('restoreGuests', {names});
+      toast(reply.restored.length
+        ? `Put back ${reply.restored.length === 1 ? linkTitle(reply.restored[0]) : plural(reply.restored.length, 'guest')}`
+        : 'They were already back on your list');
+      await load();
+    } catch (error) {
+      if (error.locked) { load(); return; }
+      toast(`Couldn’t undo: ${error.message}`);
+    }
   }
 
   // ---------- one guest ----------
@@ -1141,7 +1402,9 @@
           h('div', {class: 'grow'},
             h('h2', {id: 'guest-title', text: linkTitle(row.name)}),
             h('p', {class: 'guest-contact'}, ...guestContact(row)))),
-        h('button', {class: 'icon-button', type: 'button', 'aria-label': 'Close', onclick: () => $('guest-dialog').close()}, icon('close'))),
+        h('div', {class: 'guest-head-actions'},
+          row.invitation ? h('button', {class: 'button button--small', type: 'button', onclick: () => openEditGuest(row.invitation)}, icon('edit'), 'Edit') : null,
+          h('button', {class: 'icon-button', type: 'button', 'aria-label': 'Close', onclick: () => $('guest-dialog').close()}, icon('close')))),
       h('div', {class: 'guest-status'}, guestChip(row), row.offList ? h('span', {class: 'fine', text: row.name ? 'Not on your invite list' : 'Opened from a link without a name'}) : null),
       guestStory(row),
       row.seen ? journey(row.seen) : null,
@@ -1280,6 +1543,10 @@
   function openAddGuest(prefill = {}) {
     const form = $('add-guest-form');
     form.reset();
+    state.editing = '';
+    form.elements.name.readOnly = false;
+    $('add-guest-title').textContent = 'Add a guest';
+    $('add-guest-remove').hidden = true;
     form.elements.name.value = prefill.name || '';
     const side = SENDERS.includes(prefill.side) ? prefill.side : state.side !== 'all' ? state.side : '';
     form.querySelectorAll('input[name="side"]').forEach(radio => { radio.checked = radio.value === side; });
@@ -1290,7 +1557,24 @@
     if (!prefill.name) form.elements.name.focus();
   }
 
+  function openEditGuest(invitation) {
+    openAddGuest({name: invitation.name, side: invitation.side});
+    const form = $('add-guest-form');
+    state.editing = invitation.name;
+    form.elements.phone.value = invitation.phone || '';
+    form.elements.email.value = invitation.email || '';
+    const wentOut = Boolean(invitedAt(invitation) || invitation.seen || invitation.replied);
+    form.elements.name.readOnly = wentOut;
+    $('add-guest-title').textContent = 'Edit guest';
+    $('add-guest-known').hidden = false;
+    $('add-guest-known').textContent = wentOut ? 'The name stays as it is: the invitation went out with it in their link.'
+      : 'Nothing has been sent yet, so the name can still change. Their link changes with it.';
+    $('add-guest-save').textContent = 'Save';
+    $('add-guest-remove').hidden = false;
+  }
+
   function noteKnownGuest() {
+    if (state.editing) return;
     const form = $('add-guest-form');
     const known = findInvitation(form.elements.name.value.trim());
     $('add-guest-known').hidden = !known;
@@ -1325,6 +1609,16 @@
     button.disabled = true;
     button.textContent = 'Saving…';
     try {
+      if (state.editing) {
+        const editing = state.editing;
+        const reply = await call('editGuest', {guest: {name: editing, newName: nameKey(name) === nameKey(editing) ? '' : name, side, phone, email}});
+        $('add-guest-dialog').close();
+        toast(`Saved ${linkTitle(reply.guest.name)}`);
+        state.guestToOpenAfterLoad = `list:${nameKey(reply.guest.name)}`;
+        await load();
+        openGuestWaitingForLoad();
+        return;
+      }
       const reply = await call('importGuests', {guests: [{name, side, phone, email}]});
       $('add-guest-dialog').close();
       toast(reply.added ? `${name} is on your list` : reply.updated ? `Saved the changes for ${name}` : `${name} was already up to date`);
@@ -2081,13 +2375,12 @@
       }}, testAddress, testButton) : null);
   }
 
-  async function sendEmails(pending, total) {
+  async function sendEmails(pending, total, only = state.side === 'all' ? undefined : pending.map(item => item.name)) {
     if (!total || state.sending) return;
     const whose = state.side === 'all' ? '' : ` on ${SIDE_LABELS[state.side]}`;
     if (!confirm(`Send ${plural(total, 'invitation')}${whose} by email now? Emails can’t be taken back.`)) return;
     state.sending = {done: 0, total};
     renderKeepingPlace();
-    const only = state.side === 'all' ? undefined : pending.map(item => item.name);
     let failed = 0;
     try {
       for (;;) {
@@ -2776,6 +3069,14 @@
     $('add-guest-form').addEventListener('input', event => { if (event.target.name !== 'name') $('add-guest-error').hidden = true; });
     $('add-guest-close').addEventListener('click', () => $('add-guest-dialog').close());
     $('add-guest-dialog').addEventListener('click', event => { if (event.target === $('add-guest-dialog')) $('add-guest-dialog').close(); });
+    $('add-guest-dialog').addEventListener('close', () => { state.editing = ''; });
+    $('add-guest-remove').addEventListener('click', () => {
+      const invitation = findInvitation(state.editing);
+      if (invitation) confirmRemove([invitation]);
+    });
+    $('queue-dialog').addEventListener('close', () => { state.queue = null; });
+    $('queue-dialog').addEventListener('click', event => { if (event.target === $('queue-dialog')) $('queue-dialog').close(); });
+    $('remove-dialog').addEventListener('click', event => { if (event.target === $('remove-dialog')) $('remove-dialog').close(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') noteCallerLeft();
       if (document.visibilityState === 'visible') askHowCallWent();

@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap">
-  <link rel="stylesheet" href="dashboard.css?v=10">
+  <link rel="stylesheet" href="dashboard.css?v=11">
 </head>
 <body>
   <div class="demo-banner" id="demo-banner" hidden>Sample data · not your guests</div>
@@ -272,12 +272,21 @@
       <div class="sheet-actions">
         <button class="button button--primary" type="submit" id="add-guest-save">Add to the list</button>
       </div>
+      <button class="link-button link-button--danger add-guest-remove" type="button" id="add-guest-remove" hidden>Remove from list</button>
     </form>
+  </dialog>
+
+  <dialog class="sheet" id="queue-dialog" aria-labelledby="queue-title">
+    <div class="sheet-body" id="queue-body"></div>
+  </dialog>
+
+  <dialog class="sheet" id="remove-dialog" aria-labelledby="remove-title">
+    <div class="sheet-body" id="remove-body"></div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="xlsx.js?v=2"></script>
-  <script src="dashboard.js?v=14"></script>
+  <script src="dashboard.js?v=15"></script>
 </body>
 </html>
