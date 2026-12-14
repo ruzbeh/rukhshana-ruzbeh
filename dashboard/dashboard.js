@@ -79,7 +79,10 @@
     selecting: false,
     selected: new Set(),
     queue: null,
-    editing: ''
+    editing: '',
+    matching: null,
+    matchAfterAdd: '',
+    replying: null
   };
 
   function firstView(storedView) {
@@ -237,6 +240,37 @@
       }
       Object.assign(known, {name: input.newName || known.name, side: input.side || 'unassigned', phone: input.phone, email: input.email});
       return {ok: true, guest: {name: known.name, side: known.side, phone: known.phone, email: known.email}};
+    }
+    if (action === 'matchReply') {
+      const reply = demoData.replies.find(item => item.key === extra.replyKey);
+      const invitation = demoData.invitations.find(item => nameKey(item.name) === nameKey(extra.invitation));
+      if (!reply) throw new Error('That reply is no longer in the sheet');
+      if (!invitation) throw new Error('That invitation is not on the Invites tab');
+      if (invitation.replied) throw new Error(`${invitation.name} already replied`);
+      Object.assign(reply, {invitation: invitation.name, side: invitation.side, onList: true});
+      Object.assign(invitation, {replied: true, attending: reply.attending, partySize: reply.partySize});
+      return {ok: true, invitation: invitation.name};
+    }
+    if (action === 'addReply') {
+      const input = extra.reply;
+      const invitation = demoData.invitations.find(item => nameKey(item.name) === nameKey(input.invitation));
+      if (!invitation) throw new Error('That invitation is not on the Invites tab');
+      if (!TOLD_ON.includes(extra.toldOn)) throw new Error('Say how they told you');
+      const guests = input.attending ? input.guests : [];
+      const at = new Date().toISOString();
+      const added = {by: SENDERS.includes(extra.by) ? extra.by : '', toldOn: extra.toldOn};
+      const guestsText = guests.map(guest => `${guest.name} (${guest.meal})`).join(', ');
+      const meals = Object.fromEntries(demoData.meals.map(meal => [meal, guests.filter(guest => guest.meal === meal).length]));
+      const existing = demoData.replies.find(item => item.onList && nameKey(item.invitation) === nameKey(invitation.name));
+      const reply = {updatedAt: at, invitation: invitation.name, side: invitation.side, name: invitation.name, attending: input.attending,
+        partySize: guests.length, guests, guestsText, meals, note: input.message || '', submissions: existing ? existing.submissions + 1 : 1,
+        key: `invite:${nameKey(invitation.name)}`, added, onList: true};
+      if (existing) Object.assign(existing, reply);
+      else demoData.replies.unshift(reply);
+      Object.assign(invitation, {replied: true, attending: input.attending, partySize: guests.length});
+      demoData.activity.unshift({at, kind: existing ? 'changed' : 'reply', name: invitation.name, givenName: '', side: invitation.side,
+        attending: input.attending, partySize: guests.length, guests: guestsText, note: reply.note, added});
+      return {ok: true, invitation: invitation.name, attending: input.attending, partySize: guests.length};
     }
     if (action === 'importGuests') {
       let added = 0;
@@ -508,6 +542,11 @@
   const openedElsewhere = () => (state.data.seenElsewhere || []).filter(inSide);
   const activity = () => (state.data.activity || []).filter(inSide);
   const linkTitle = name => name || 'Link without a name';
+  const TOLD_ON = ['WhatsApp', 'Call', 'In person'];
+  const TOLD_ON_WORDS = {WhatsApp: 'told on WhatsApp', Call: 'told on a call', 'In person': 'told in person'};
+  const addedByName = added => SIDE_NAMES[added.by] || '';
+  const addedLead = (added, verb) => (addedByName(added) ? `${addedByName(added)} ${verb} their reply` : `Reply ${verb} on the dashboard`);
+  const addedText = added => [addedByName(added) || 'Dashboard', TOLD_ON_WORDS[added.toldOn]].filter(Boolean).join(' · ');
 
   const matches = (query, ...fields) => !query || fields.some(field => nameKey(field).includes(nameKey(query)));
 
@@ -1452,7 +1491,12 @@
       if (row.seen.visits > 1) steps.push({at: row.seen.lastAt, text: `Came back · ${plural(row.seen.visits, 'visit')} in all`, tone: 'open'});
     }
     if (invitation && invitation.remindedAt) steps.push({at: invitation.remindedAt, text: 'Reminded'});
-    if (row.reply) {
+    if (row.reply && row.reply.added) {
+      const answer = row.reply.attending ? `coming, ${plural(row.reply.partySize || 1, 'guest')}` : 'can’t come';
+      const told = TOLD_ON_WORDS[row.reply.added.toldOn];
+      steps.push({at: row.reply.updatedAt, text: `${addedLead(row.reply.added, 'added')}: ${answer}${told ? ` · ${told}` : ''}`,
+        tone: row.reply.attending ? 'yes' : 'no'});
+    } else if (row.reply) {
       const changed = row.reply.submissions > 1 ? ` (changed ${row.reply.submissions === 2 ? 'once' : `${row.reply.submissions - 1} times`})` : '';
       steps.push({at: row.reply.updatedAt, text: `${row.reply.attending ? `Coming, ${plural(row.reply.partySize || 1, 'guest')}` : 'Can’t come'}${changed}`,
         tone: row.reply.attending ? 'yes' : 'no'});
@@ -1488,13 +1532,23 @@
     const invitation = row.invitation;
     if (!invitation) {
       const linkName = row.reply ? row.reply.invitation : row.name;
+      const canMatch = Boolean(row.reply && row.reply.key && state.data.invitations.length);
+      if (!linkName && canMatch) {
+        return h('div', {class: 'guest-actions'},
+          h('p', {class: 'fine guest-match-note', text: 'They replied on the general link, so the card didn’t know who they are. Say who they are and the reply counts under that guest.'}),
+          h('div', {class: 'guest-main-actions guest-main-actions--stack'},
+            h('button', {class: 'button button--primary', type: 'button', onclick: () => openMatchReply(row.reply)}, icon('check'), 'Someone on my list'),
+            h('button', {class: 'button', type: 'button', onclick: () => openAddGuestForReply(row.reply)}, icon('plus'), 'Add as a new guest')));
+      }
       if (!linkName) {
         return h('div', {class: 'guest-actions'},
           h('p', {class: 'fine', text: 'They used a link without a name, so they can’t be matched to anyone on your list. They still count in the totals.'}));
       }
       return h('div', {class: 'guest-actions'},
         h('p', {class: 'fine', text: `Their link says “${linkName}”. They count in the totals. Add that name to your list to send reminders and see them with everyone else.`}),
-        h('button', {class: 'button button--primary', type: 'button', onclick: () => openAddGuest({name: linkName, side: row.side})}, icon('plus'), 'Add to your list'));
+        h('div', {class: 'guest-main-actions guest-main-actions--stack'},
+          h('button', {class: 'button button--primary', type: 'button', onclick: () => openAddGuest({name: linkName, side: row.side})}, icon('plus'), 'Add to your list'),
+          canMatch ? h('button', {class: 'button', type: 'button', onclick: () => openMatchReply(row.reply)}, icon('check'), 'It’s someone on my list') : null));
     }
     const number = whatsappNumber(invitation.phone);
     const replied = row.status === 'coming' || row.status === 'declined';
@@ -1526,6 +1580,8 @@
       toast(await copyText(invitation.link) ? 'Their invitation link is copied' : 'Couldn’t copy on this phone');
     }}, icon('copy'), 'Copy link'));
     if (number && !replied) more.push(h('button', {class: 'link-button', type: 'button', onclick: () => openCallDialog(invitation)}, 'Log a call'));
+    more.unshift(h('button', {class: 'button button--small', type: 'button', onclick: () => openReplyForm(invitation)},
+      icon('edit'), replied ? 'Change their reply' : 'Add their reply'));
     return h('div', {class: 'guest-actions'},
       main.length ? h('div', {class: 'guest-main-actions'}, main) : null,
       h('div', {class: 'guest-more-actions'}, more));
@@ -1547,6 +1603,190 @@
     }
   }
 
+  // ---------- replies that came another way ----------
+
+  const MAX_REPLY_GUESTS = 20;
+  const MATCH_IGNORED_WORDS = ['and', 'the', 'family', 'mrs', 'mr', 'ms', 'dr'];
+  const nameWords = name => nameKey(name).split(/[^\p{L}]+/u).filter(word => word.length > 1 && !MATCH_IGNORED_WORDS.includes(word));
+  const replyAnswer = reply => (reply.attending ? `Coming, ${plural(reply.partySize || 1, 'guest')}` : 'Can’t come');
+
+  function openMatchReply(reply) {
+    state.matching = {reply, pick: ''};
+    const close = h('button', {class: 'icon-button', type: 'button', 'aria-label': 'Close', onclick: () => $('match-dialog').close()}, icon('close'));
+    fill($('match-body'),
+      h('div', {class: 'sheet-head'}, h('div', {},
+        h('p', {class: 'label', text: 'Who is this?'}),
+        h('h2', {id: 'match-title', text: `${reply.name} replied`})), close),
+      h('p', {class: 'fine', text: [replyAnswer(reply), reply.updatedAt ? shortDate(reply.updatedAt) : ''].filter(Boolean).join(' · ')}),
+      h('label', {class: 'search'}, icon('search'),
+        h('input', {type: 'search', id: 'match-search', placeholder: 'Search your list', 'aria-label': 'Search your list', autocomplete: 'off',
+          oninput: renderMatchPicks})),
+      h('div', {class: 'match-list', id: 'match-list', role: 'radiogroup', 'aria-label': 'Guests on your list'}),
+      h('div', {class: 'match-foot', id: 'match-foot'}));
+    renderMatchPicks();
+    if ($('guest-dialog').open) $('guest-dialog').close();
+    $('match-dialog').showModal();
+  }
+
+  function matchCandidates(reply, query) {
+    const typed = new Set(nameWords(reply.name));
+    return state.data.invitations
+      .filter(invitation => matches(query, invitation.name))
+      .map(invitation => ({invitation, taken: Boolean(invitation.replied),
+        shared: nameWords(invitation.name).filter(word => typed.has(word)).length}))
+      .sort((a, b) => Number(a.taken) - Number(b.taken) || b.shared - a.shared || byName(a.invitation, b.invitation));
+  }
+
+  function matchStatus(invitation) {
+    const sentAt = invitedAt(invitation);
+    return [SIDE_NAMES[invitation.side] || 'No side set', sentAt ? `invited ${shortDate(sentAt)}` : 'not invited yet',
+      invitation.seen ? 'opened' : '', 'no reply'].filter(Boolean).join(' · ');
+  }
+
+  function renderMatchPicks() {
+    const matching = state.matching;
+    if (!matching || !$('match-list')) return;
+    const candidates = matchCandidates(matching.reply, $('match-search').value);
+    const picked = findInvitation(matching.pick);
+    fill($('match-list'), ...(candidates.length ? candidates.map(({invitation, taken}) => {
+      const isPicked = nameKey(invitation.name) === nameKey(matching.pick);
+      return h('button', {class: `match-pick${isPicked ? ' is-picked' : ''}`, type: 'button', role: 'radio', 'aria-checked': String(isPicked),
+        disabled: taken, onclick: () => { matching.pick = invitation.name; renderMatchPicks(); }},
+        h('span', {class: 'match-radio', 'aria-hidden': 'true'}), avatar(invitation.name, invitation.side),
+        h('span', {class: 'grow'},
+          h('span', {class: 'name', text: invitation.name}),
+          h('span', {class: 'when', text: taken ? 'Already replied' : matchStatus(invitation)})));
+    }) : [h('p', {class: 'fine', text: 'No one on your list by that name.'})]));
+    fill($('match-foot'),
+      picked ? h('p', {class: 'fine', text: `The reply counts under ${picked.name}. If ${matching.reply.name} changes it on the card later, it stays with them.`}) : null,
+      h('p', {class: 'form-error', id: 'match-error', role: 'alert', hidden: true}),
+      h('div', {class: 'sheet-actions sheet-actions--stack'},
+        h('button', {class: 'button button--primary', type: 'button', id: 'match-save', disabled: !picked, onclick: event => saveMatch(event.currentTarget)},
+          picked ? `This is ${picked.name}` : 'Pick who it is'),
+        h('button', {class: 'link-button', type: 'button', onclick: () => {
+          const reply = matching.reply;
+          $('match-dialog').close();
+          openAddGuestForReply(reply);
+        }}, 'Not on my list: add as a new guest')));
+  }
+
+  async function saveMatch(button) {
+    const matching = state.matching;
+    const invitation = matching && findInvitation(matching.pick);
+    if (!invitation) return;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    try {
+      const result = await call('matchReply', {replyKey: matching.reply.key, invitation: invitation.name});
+      $('match-dialog').close();
+      toast(`${matching.reply.name}’s reply now counts under ${result.invitation}`);
+      state.guestToOpenAfterLoad = `list:${nameKey(result.invitation)}`;
+      await load();
+      openGuestWaitingForLoad();
+    } catch (error) {
+      if (error.locked) { $('match-dialog').close(); load(); return; }
+      $('match-error').textContent = `Couldn’t save: ${error.message}`;
+      $('match-error').hidden = false;
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+
+  function replyOnList(invitation) {
+    return (state.data.replies || []).find(reply => reply.onList && nameKey(reply.invitation) === nameKey(invitation.name)) || null;
+  }
+
+  const looksLikeOnePerson = name => !/&| and |family|parents|friends/i.test(name);
+
+  function openReplyForm(invitation) {
+    const reply = replyOnList(invitation);
+    const meals = state.data.meals || [];
+    state.replying = {
+      invitation: invitation.name,
+      changing: Boolean(reply || invitation.replied),
+      toldOn: 'WhatsApp',
+      attending: reply ? reply.attending : invitation.replied ? invitation.attending !== false : true,
+      guests: reply && reply.guests.length
+        ? reply.guests.map(guest => ({name: guest.name, meal: meals.includes(guest.meal) ? guest.meal : ''}))
+        : [{name: looksLikeOnePerson(invitation.name) ? greetingName(invitation) : '', meal: ''}],
+      note: reply ? reply.note || '' : ''
+    };
+    renderReplyForm();
+    if ($('guest-dialog').open) $('guest-dialog').close();
+    $('reply-dialog').showModal();
+  }
+
+  function renderReplyForm(focusLastGuest = false) {
+    const form = state.replying;
+    if (!form) return;
+    const meals = state.data.meals || [];
+    const pick = (label, options, current, choose) => h('div', {class: 'segmented segmented--form', role: 'group', 'aria-label': label},
+      options.map(([value, text]) => h('button', {type: 'button', 'aria-pressed': String(current === value),
+        onclick: () => { choose(value); renderReplyForm(); }}, text)));
+    const guestRows = form.attending ? [
+      h('p', {class: 'field-legend', text: 'Who is coming'}),
+      h('div', {class: 'reply-guests'}, form.guests.map((guest, index) => h('div', {class: 'reply-guest'},
+        h('input', {class: 'reply-guest-name', value: guest.name, placeholder: 'Name', maxlength: 100, autocomplete: 'off',
+          'aria-label': `Guest ${index + 1}: name`, oninput: event => { guest.name = event.target.value; }}),
+        h('select', {class: 'reply-guest-meal', 'aria-label': `Guest ${index + 1}: meal`, onchange: event => { guest.meal = event.target.value; }},
+          h('option', {value: '', text: 'Meal…'}),
+          meals.map(meal => h('option', {value: meal, text: meal, selected: guest.meal === meal}))),
+        form.guests.length > 1 ? h('button', {class: 'icon-button reply-guest-remove', type: 'button', 'aria-label': `Take out guest ${index + 1}`,
+          onclick: () => { form.guests.splice(index, 1); renderReplyForm(); }}, icon('close')) : null))),
+      form.guests.length < MAX_REPLY_GUESTS ? h('button', {class: 'link-button reply-add-guest', type: 'button', onclick: () => {
+        form.guests.push({name: '', meal: ''});
+        renderReplyForm(true);
+      }}, icon('plus'), 'Add a guest') : null
+    ] : [];
+    const close = h('button', {class: 'icon-button', type: 'button', 'aria-label': 'Close', onclick: () => $('reply-dialog').close()}, icon('close'));
+    fill($('reply-body'),
+      h('div', {class: 'sheet-head'}, h('div', {},
+        h('p', {class: 'label', text: form.changing ? 'Change their reply' : 'Add their reply'}),
+        h('h2', {id: 'reply-title', text: form.invitation})), close),
+      h('div', {class: 'reply-part'}, h('p', {class: 'field-legend', text: 'How they told you'}),
+        pick('How they told you', TOLD_ON.map(way => [way, way]), form.toldOn, value => { form.toldOn = value; })),
+      pick('Their answer', [[true, 'Coming'], [false, 'Can’t come']], form.attending, value => { form.attending = value; }),
+      ...guestRows,
+      h('label', {class: 'field'}, h('span', {}, 'Note ', h('small', {}, '(optional)')),
+        h('textarea', {class: 'reply-note', rows: 2, maxlength: 300, placeholder: 'e.g. coming late', oninput: event => { form.note = event.target.value; }}, form.note)),
+      h('p', {class: 'form-error', id: 'reply-error', role: 'alert', hidden: true}),
+      h('div', {class: 'sheet-actions'},
+        h('button', {class: 'button button--primary', type: 'button', id: 'reply-save', onclick: event => saveReplyForm(event.currentTarget)}, 'Save reply')));
+    if (focusLastGuest) {
+      const names = $('reply-body').querySelectorAll('.reply-guest-name');
+      names[names.length - 1].focus();
+    }
+  }
+
+  async function saveReplyForm(button) {
+    const form = state.replying;
+    const guests = form.guests.map(guest => ({name: guest.name.replace(/\s+/g, ' ').trim(), meal: guest.meal})).filter(guest => guest.name);
+    const problem = message => {
+      $('reply-error').textContent = message;
+      $('reply-error').hidden = false;
+    };
+    if (form.attending && !guests.length) return problem('Type the name of at least one guest who is coming.');
+    if (form.attending && guests.some(guest => !guest.meal)) return problem('Pick a meal for everyone coming.');
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    try {
+      const result = await call('addReply', {reply: {invitation: form.invitation, attending: form.attending, guests: form.attending ? guests : [],
+        message: form.note.trim()}, toldOn: form.toldOn, by: state.phoneOwner});
+      $('reply-dialog').close();
+      toast(result.attending ? `Saved · ${result.invitation} is coming (${result.partySize})` : `Saved · ${result.invitation} can’t come`,
+        {tone: result.attending ? 'yes' : 'no'});
+      state.guestToOpenAfterLoad = `list:${nameKey(result.invitation)}`;
+      await load();
+      openGuestWaitingForLoad();
+    } catch (error) {
+      if (error.locked) { $('reply-dialog').close(); load(); return; }
+      problem(`Couldn’t save: ${error.message}`);
+      button.disabled = false;
+      button.textContent = 'Save reply';
+    }
+  }
+
   // ---------- adding a guest ----------
 
   function openAddGuest(prefill = {}) {
@@ -1564,6 +1804,22 @@
     if ($('guest-dialog').open) $('guest-dialog').close();
     $('add-guest-dialog').showModal();
     if (!prefill.name) form.elements.name.focus();
+  }
+
+  function openAddGuestForReply(reply) {
+    openAddGuest({name: capitalizeLowercaseName(reply.name), side: reply.side});
+    state.matchAfterAdd = reply.key;
+    $('add-guest-save').textContent = 'Add, with their reply';
+  }
+
+  async function moveReplyTo(replyKey, name) {
+    try {
+      await call('matchReply', {replyKey, invitation: name});
+      toast(`${name} is on your list, with their reply`);
+    } catch (error) {
+      if (error.locked) throw error;
+      toast(`${name} is on your list. Their reply didn’t move: ${error.message}`);
+    }
   }
 
   function openEditGuest(invitation) {
@@ -1597,6 +1853,7 @@
 
   async function saveAddGuest(event) {
     event.preventDefault();
+    const replyToMove = state.matchAfterAdd;
     const form = $('add-guest-form');
     const name = capitalizeLowercaseName(form.elements.name.value.replace(/\s+/g, ' ').trim());
     const side = form.elements.side.value;
@@ -1630,7 +1887,8 @@
       }
       const reply = await call('importGuests', {guests: [{name, side, phone, email}]});
       $('add-guest-dialog').close();
-      toast(reply.added ? `${name} is on your list` : reply.updated ? `Saved the changes for ${name}` : `${name} was already up to date`);
+      if (replyToMove) await moveReplyTo(replyToMove, name);
+      else toast(reply.added ? `${name} is on your list` : reply.updated ? `Saved the changes for ${name}` : `${name} was already up to date`);
       state.guestToOpenAfterLoad = `list:${nameKey(name)}`;
       await load();
       openGuestWaitingForLoad();
@@ -1671,6 +1929,9 @@
 
   function eventWhat(event) {
     const coming = `coming, ${plural(event.partySize || 0, 'guest')}`;
+    if (event.added && REPLY_KINDS.includes(event.kind)) {
+      return `${addedLead(event.added, event.kind === 'changed' ? 'changed' : 'added')}: ${event.attending ? coming : 'can’t come'}`;
+    }
     switch (event.kind) {
       case 'opened': return event.visitNumber > 1 ? `Opened the card again (visit ${event.visitNumber})` : 'Opened the card';
       case 'envelope': return 'Opened the envelope';
@@ -1702,7 +1963,8 @@
       return [SIDE_NAMES[event.by] ? `by ${SIDE_NAMES[event.by]}` : '', event.note ? `“${event.note}”` : ''].filter(Boolean).join(' · ');
     }
     if (!REPLY_KINDS.includes(event.kind)) return '';
-    return [event.givenName ? `as ${event.givenName}` : '', event.guests, event.note ? `“${event.note}”` : ''].filter(Boolean).join(' · ');
+    return [event.added ? TOLD_ON_WORDS[event.added.toldOn] : '', event.givenName ? `as ${event.givenName}` : '', event.guests,
+      event.note ? `“${event.note}”` : ''].filter(Boolean).join(' · ');
   }
 
   function eventTone(event) {
@@ -2128,9 +2390,10 @@
         {header: 'Updated at', type: 'date', width: 21}, {header: 'Invitation', width: 30}, {header: 'Name given', width: 22}, {header: 'Side', width: 11},
         {header: 'Coming', width: 9}, {header: 'Party size', type: 'number', width: 9}, {header: 'Guests and meals', width: 50},
         ...data.meals.map(meal => ({header: meal, type: 'number', width: 12})), {header: 'Note', width: 40},
-        {header: 'Times sent', type: 'number', width: 9}, {header: 'On invite list', width: 12}],
+        {header: 'Times sent', type: 'number', width: 9}, {header: 'On invite list', width: 12}, {header: 'Added from the dashboard', width: 28}],
       rows: (data.replies || []).map(reply => [reply.updatedAt, reply.invitation, reply.name, sideName(reply.side), reply.attending ? 'Yes' : 'No',
-        reply.partySize, reply.guestsText, ...data.meals.map(meal => reply.meals[meal] || 0), reply.note, reply.submissions, reply.onList ? 'Yes' : 'No'])},
+        reply.partySize, reply.guestsText, ...data.meals.map(meal => reply.meals[meal] || 0), reply.note, reply.submissions, reply.onList ? 'Yes' : 'No',
+        reply.added ? addedText(reply.added) : ''])},
       {name: 'Gifts', columns: [
         {header: 'Added at', type: 'date', width: 21}, {header: 'From', width: 30}, {header: 'Side', width: 11}, {header: 'Gift', width: 26},
         {header: 'Amount (₹)', type: 'number', width: 12}, {header: 'Thank-you sent', type: 'date', width: 21}, {header: 'Note', width: 40}],
@@ -3078,7 +3341,11 @@
     $('add-guest-form').addEventListener('input', event => { if (event.target.name !== 'name') $('add-guest-error').hidden = true; });
     $('add-guest-close').addEventListener('click', () => $('add-guest-dialog').close());
     $('add-guest-dialog').addEventListener('click', event => { if (event.target === $('add-guest-dialog')) $('add-guest-dialog').close(); });
-    $('add-guest-dialog').addEventListener('close', () => { state.editing = ''; });
+    $('add-guest-dialog').addEventListener('close', () => { state.editing = ''; state.matchAfterAdd = ''; });
+    $('match-dialog').addEventListener('close', () => { state.matching = null; });
+    $('match-dialog').addEventListener('click', event => { if (event.target === $('match-dialog')) $('match-dialog').close(); });
+    $('reply-dialog').addEventListener('close', () => { state.replying = null; });
+    $('reply-dialog').addEventListener('click', event => { if (event.target === $('reply-dialog')) $('reply-dialog').close(); });
     $('add-guest-remove').addEventListener('click', () => {
       const invitation = findInvitation(state.editing);
       if (invitation) confirmRemove([invitation]);

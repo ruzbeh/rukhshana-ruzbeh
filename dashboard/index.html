@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap">
-  <link rel="stylesheet" href="dashboard.css?v=11">
+  <link rel="stylesheet" href="dashboard.css?v=12">
 </head>
 <body>
   <div class="demo-banner" id="demo-banner" hidden>Sample data · not your guests</div>
@@ -284,9 +284,17 @@
     <div class="sheet-body" id="remove-body"></div>
   </dialog>
 
+  <dialog class="sheet" id="match-dialog" aria-labelledby="match-title">
+    <div class="sheet-body" id="match-body"></div>
+  </dialog>
+
+  <dialog class="sheet" id="reply-dialog" aria-labelledby="reply-title">
+    <div class="sheet-body" id="reply-body"></div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="xlsx.js?v=2"></script>
-  <script src="dashboard.js?v=15"></script>
+  <script src="dashboard.js?v=16"></script>
 </body>
 </html>

@@ -1198,3 +1198,51 @@ body.is-selecting .toast { bottom: calc(var(--tabs-height) + 84px + env(safe-are
   .button--danger { color: #2a0f0c; }
   .select-actions { border: 1px solid var(--band-line); }
 }
+
+/* ---------- replies that came another way ---------- */
+#reply-body, #match-body { grid-template-columns: minmax(0, 1fr); }
+.guest-main-actions--stack { display: grid; gap: 8px; }
+.guest-main-actions--stack .button { justify-content: center; min-height: 46px; }
+.segmented--form { margin-top: 0; }
+.reply-part { display: grid; gap: 0; }
+.reply-guests { display: grid; gap: 8px; margin-top: -6px; }
+.reply-guest { display: flex; gap: 6px; align-items: center; }
+.reply-guest-name, .reply-guest-meal, .reply-note {
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.reply-guest-name { flex: .9 1 0; width: 0; }
+.reply-guest-meal { flex: 1.1 1 0; width: 0; padding: 0 2px 0 10px; font-size: 15px; }
+.reply-note { width: 100%; height: auto; min-height: 64px; padding: 10px 12px; font-weight: 400; resize: vertical; }
+.reply-guest-name:focus, .reply-guest-meal:focus, .reply-note:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 22%, transparent); }
+.reply-guest-remove { flex: none; width: 30px; height: 30px; margin: 0; }
+.reply-add-guest { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin-top: -6px; }
+.match-list { display: grid; gap: 2px; max-height: min(46dvh, 380px); overflow-y: auto; margin-top: -4px; }
+.match-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+.match-pick .grow { display: grid; flex: 1; min-width: 0; }
+.match-pick .name { font: 600 18px/1.15 var(--display); overflow-wrap: anywhere; }
+.match-pick .when { color: var(--muted); font-size: 12.5px; }
+.match-pick.is-picked { background: var(--gold-soft); }
+.match-pick:disabled { opacity: .45; }
+.match-radio { flex: none; width: 20px; height: 20px; border: 2px solid var(--line-strong, #cbbfa9); border-radius: 50%; }
+.match-pick.is-picked .match-radio { border: 6px solid var(--gold); }
+.match-foot { display: grid; gap: 10px; }
