@@ -634,6 +634,14 @@
 
   // ---------- overview ----------
 
+  function ornament() {
+    const el = document.createElement('div');
+    el.className = 'ornament';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<svg viewBox="0 0 120 12" preserveAspectRatio="xMidYMid meet"><path d="M0 6h48m24 0h48" stroke="currentColor" stroke-width=".5" opacity=".25"/><path d="M52 6a8 8 0 0 1 16 0 8 8 0 0 1-16 0z" fill="none" stroke="currentColor" stroke-width=".6" opacity=".35"/><circle cx="60" cy="6" r="2" fill="currentColor" opacity=".2"/></svg>';
+    return el;
+  }
+
   function renderOverview() {
     const sum = totals();
     const list = invitations();
@@ -645,6 +653,7 @@
       nextUpCard(),
       homeTiles(list),
       Array.isArray(state.data.activity) ? liveCard() : null,
+      ornament(),
       catererCard(sum),
       state.side === 'all' ? familyCard() : null,
       attentionCard(),
