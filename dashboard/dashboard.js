@@ -1004,7 +1004,8 @@
       + `we would love to know if you can join us on ${WEDDING_LABEL}. You can reply on your invitation here: ${invitation.link}`;
   }
 
-  // Only numbers written without a country code are taken as Indian; +65 9123 4567 stays Singaporean.
+  // Numbers with + or 00 keep their code. Without one: 10 digits → India, 8 digits → Oman.
+  // USA (+1) and UK (+44) numbers must be stored with the code.
   function whatsappNumber(phone) {
     const text = String(phone || '').trim().replace(/^'/, '');
     const international = /^(\+|00)/.test(text);
@@ -1012,7 +1013,8 @@
     if (text.startsWith('00')) digits = digits.slice(2);
     if (!international && digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
     if (!international && digits.length === 10) digits = `91${digits}`;
-    return digits.length >= (international ? 8 : 11) && digits.length <= 15 ? digits : '';
+    if (!international && digits.length === 8) digits = `968${digits}`;
+    return digits.length >= 10 && digits.length <= 15 ? digits : '';
   }
 
   function markReminded(invitation, refresh) {
