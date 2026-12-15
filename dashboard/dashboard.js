@@ -1576,6 +1576,8 @@
     if (number) {
       more.push(h('a', {class: 'button button--small', href: telHref(invitation), onclick: () => startCall(invitation)}, icon('phone'), 'Call'));
     }
+    more.push(h('a', {class: 'button button--small', href: `https://wa.me/?text=${encodeURIComponent(inviteText(invitation))}`,
+      target: '_blank', rel: 'noopener', onclick: () => markWhatsAppSentToAnotherNumber(invitation)}, icon('chat'), 'Send to another number'));
     more.push(h('button', {class: 'button button--small', type: 'button', onclick: async () => {
       toast(await copyText(invitation.link) ? 'Their invitation link is copied' : 'Couldn’t copy on this phone');
     }}, icon('copy'), 'Copy link'));
@@ -2727,6 +2729,12 @@
   // The list re-draws a moment after the tap, so WhatsApp opens first and the next guest is on top on the way back.
   function markWhatsAppSent(invitation) {
     notePhoneSend(invitation, 'markWhatsApp', sent => ({...sent, whatsapp: new Date().toISOString(), by: {...sent.by, whatsapp: state.phoneOwner}}));
+  }
+
+  // A wa.me link without a number lets WhatsApp ask which contact, so the send is noted without one.
+  function markWhatsAppSentToAnotherNumber(invitation) {
+    notePhoneSend(invitation, 'markWhatsApp', sent => ({...sent, whatsapp: new Date().toISOString(), by: {...sent.by, whatsapp: state.phoneOwner}}),
+      {phone: ''});
   }
 
   function notePhoneSend(invitation, action, change, extra = {}, redrawAfterMs = 700) {
