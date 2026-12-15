@@ -279,7 +279,7 @@
         const known = demoData.invitations.find(item => nameKey(item.name) === nameKey(guest.name));
         if (known) { Object.assign(known, {phone: guest.phone || known.phone, email: guest.email || known.email}); updated++; return; }
         demoData.invitations.push({name: guest.name, side: guest.side || 'unassigned', phone: guest.phone, email: guest.email,
-          link: `https://ruzbeh.github.io/rukhshana-ruzbeh/?guest=${encodeURIComponent(guest.name)}`, remindedAt: '', replied: false,
+          link: `https://twors.one/?guest=${encodeURIComponent(guest.name)}`, remindedAt: '', replied: false,
           attending: null, partySize: 0, seen: null, sent: null});
         added++;
       });

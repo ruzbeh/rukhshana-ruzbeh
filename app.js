@@ -207,10 +207,11 @@
   }
 
   // ---------- who opened the card, for the couple's dashboard ----------
+  const CARD_HOSTS = ['twors.one', 'ruzbeh.github.io'];
   // Previews, automated browsers and phones that have opened the couple's dashboard are never counted.
   const storedValue = name => { try { return localStorage.getItem(name); } catch (error) { return null; } };
   const viewsCounted = Boolean(RSVP_ENDPOINT) && (storedValue('wedding-card:count-views') === 'yes'
-    || (location.hostname === 'ruzbeh.github.io' && !navigator.webdriver && !storedValue('wedding-dashboard:key')));
+    || (CARD_HOSTS.includes(location.hostname) && !navigator.webdriver && !storedValue('wedding-dashboard:key')));
   const FILM_PROGRESS = ['', 'started', 'skipped', 'watched'];
   const STEPS_SENT_AT_ONCE = ['calendar', 'map', 'replied'];
   const cardVisit = {
