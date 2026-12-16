@@ -636,7 +636,6 @@
   chooseStoryLayout();
   window.addEventListener('resize', () => { if (state !== 'film') chooseStoryLayout(); });
 
-  window.addEventListener('load', () => { score.preload = 'auto'; storyVideo.preload = 'auto'; }, {once: true});
   function warmUpVideo() {
     storyVideo.muted = true;
     const attempt = storyVideo.play();
@@ -890,6 +889,7 @@
     body.classList.add('deck-ready');
     const envFilm = document.getElementById('env-film');
     if (envFilm && !reducedMotion.matches) { envFilm.preload = 'auto'; envFilm.load(); }
+    score.preload = 'auto'; storyVideo.preload = 'auto';
     const birdPose = getComputedStyle(perchedBird).transform;
     const birdArtPose = getComputedStyle(perchedBirdArt).transform;
     const birdStandsAside = (({x, y}) => Math.abs(x) > 0.5 || Math.abs(y) > 0.5)(currentTranslation(perchedBird));
