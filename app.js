@@ -21,10 +21,6 @@
     body.classList.add('cover-ready');
     const loader = document.getElementById('card-loader');
     if (loader) { loader.classList.add('is-loaded'); setTimeout(() => loader.remove(), 1000); }
-    const film = document.getElementById('env-film');
-    if (film && !reducedMotion.matches) { film.preload = 'auto'; film.load(); }
-    setTimeout(() => { score.preload = 'auto'; storyVideo.preload = 'auto'; }, 2000);
-    document.querySelectorAll('.book img[data-src]:not([src])').forEach(img => { img.src = img.dataset.src; });
   });
   const sealed = $('sealed');
   const envelope = $('envelope');
@@ -122,7 +118,7 @@
     sealedNames.replaceChildren(sealedGroom, sealedAnd, sealedBride);
     sealedNames.setAttribute('aria-label', 'Ruzbeh and Rukhshana');
     if (!guest) $('env-name').textContent = 'Ruzbeh & Rukhshana';
-    $('env-letter').src = 'assets/art/bluebird/card-1-groom.webp?v=groom-1';
+    $('env-letter').dataset.src = 'assets/art/bluebird/card-1-groom.webp?v=groom-1';
     document.querySelector('.rs-masthead span').textContent = 'Ruzbeh & Rukhshana';
     document.querySelector('.rsvp-signoff').textContent = 'With love, Ruzbeh & Rukhshana';
     document.title = document.title.replace('Rukhshana & Ruzbeh', 'Ruzbeh & Rukhshana');
@@ -169,7 +165,7 @@
     const groomFamilies = document.querySelector('.print-families');
     groomFamilies.classList.add('print-families--groom');
     const groomFrame = groomFamilies.querySelector('.print-frame');
-    groomFrame.src = groomFrame.dataset.groomSrc || 'assets/art/frame-unified-3-groom.svg?v=1';
+    groomFrame.dataset.src = groomFrame.dataset.groomSrc || 'assets/art/frame-unified-3-groom.svg?v=1';
     // The printed PDF carries the Patwa hosting wording.
     document.querySelector('.original-invitation').remove();
   }
@@ -197,7 +193,7 @@
   parentsStill.hidden = !parentsPresenting;
   if (parentPresentation) {
     parentsStill.src = parentPresentation.still;
-    parentsStill.alt = `${parentPresentation.name}’s parents warmly presenting the wedding invite`;
+    parentsStill.alt = `${parentPresentation.name}’s parents warmly presenting your invitation`;
     parentsStill.classList.toggle('is-portrait', host === 'rukhshana');
     const video = $('parents-delivery');
     video.poster = parentPresentation.poster;
@@ -640,7 +636,7 @@
   chooseStoryLayout();
   window.addEventListener('resize', () => { if (state !== 'film') chooseStoryLayout(); });
 
-  window.addEventListener('load', () => { if (storyVideo.preload !== 'auto') { score.preload = 'auto'; storyVideo.preload = 'auto'; } }, {once: true});
+  window.addEventListener('load', () => { score.preload = 'auto'; storyVideo.preload = 'auto'; }, {once: true});
   function warmUpVideo() {
     storyVideo.muted = true;
     const attempt = storyVideo.play();
@@ -889,6 +885,11 @@
   let openingRun = 0;
   async function openEnvelope() {
     if (state !== 'sealed') return;
+    document.querySelectorAll('[data-src]').forEach(el => { el.src = el.dataset.src; delete el.dataset.src; });
+    document.querySelectorAll('[data-poster]').forEach(el => { el.poster = el.dataset.poster; delete el.dataset.poster; });
+    body.classList.add('deck-ready');
+    const envFilm = document.getElementById('env-film');
+    if (envFilm && !reducedMotion.matches) { envFilm.preload = 'auto'; envFilm.load(); }
     const birdPose = getComputedStyle(perchedBird).transform;
     const birdArtPose = getComputedStyle(perchedBirdArt).transform;
     const birdStandsAside = (({x, y}) => Math.abs(x) > 0.5 || Math.abs(y) > 0.5)(currentTranslation(perchedBird));
@@ -1291,6 +1292,9 @@
     $('turn-back-label').textContent = n === 1 ? 'Envelope' : 'Previous';
     $('turn-back').setAttribute('aria-label', n === 1 ? 'Back to the envelope' : 'Back to the previous page');
     $('turn-cue').disabled = n === pageCount;
+    const turnCueLabel = $('turn-cue').querySelector('span');
+    turnCueLabel.textContent = n === pageCount - 1 ? 'RSVP' : 'Next';
+    $('turn-cue').setAttribute('aria-label', n === pageCount - 1 ? 'Turn to the RSVP page' : 'Turn to the next page');
     $('page-count').textContent = `${n} of ${pageCount}`;
     leaves.forEach((leaf, index) => { leaf.setAttribute('aria-hidden', String(index !== n - 1)); leaf.inert = index !== n - 1; });
     $('rsvp-button').classList.toggle('is-hidden', n === pageCount);
@@ -1560,6 +1564,7 @@
   function showDeck(page = 1) {
     state = 'deck';
     stage.inert = false;
+    $('rsvp-button').hidden = false;
     goToPage(page, {animate: false});
     schedulePageHint();
     live.textContent = 'The invitation is open. Swipe to turn the pages of the card. The RSVP is on the last page.';
@@ -1794,6 +1799,7 @@
   }
   function updateNextLabel() {
     $('rs-next').textContent = flowStep === 2 ? 'Review →' : 'Next →';
+    $('rs-next').setAttribute('aria-label', flowStep === 2 ? 'Review your reply' : 'Next step');
   }
   function showReplyStep(step) {
     const previousStep = flowStep;
@@ -1991,6 +1997,7 @@
 
   // ---------- start ----------
   envelope.addEventListener('click', openEnvelope);
+  $('tap-hint').addEventListener('click', openEnvelope);
   goToPage(1);
   const target = location.hash.slice(1);
   if (target === 'rsvp' || target === 'families') {
