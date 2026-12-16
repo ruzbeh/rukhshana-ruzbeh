@@ -139,8 +139,8 @@
     invitation.querySelector('.print-parent-label').textContent = 'daughter of';
     invitation.querySelector('.print-parent-names').textContent = 'Naazlina and Zarir Patwa';
     const familyPortraits = {
-      'Zenia Irani': 'zenia-caricature-v2.png',
-      'Hanoz Daruwala & Monaz Khambatta': 'hanoz-caricature-v3.png'
+      'Zenia Irani': 'zenia-cameo.webp',
+      'Hanoz Daruwala & Monaz Khambatta': 'hanoz-cameo.webp'
     };
     const replacePeople = (selector, names) => {
       document.querySelector(selector).replaceChildren(...names.map(name => {

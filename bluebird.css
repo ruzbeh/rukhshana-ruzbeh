@@ -21,7 +21,7 @@
 body{background:var(--paper);background-image:none}
 
 /* Soft blurred copy of the card behind everything, like the card lying on its own colours. */
-.table,.sealed::before{display:block;content:"";position:fixed;inset:-60px;z-index:0;background:url("assets/art/bluebird/cover.webp?v=bluebird-6") center/cover no-repeat;filter:blur(30px) saturate(.9);opacity:.55;mix-blend-mode:normal;pointer-events:none}
+.table,.sealed::before{display:block;content:"";position:fixed;inset:-60px;z-index:0;background:url("assets/art/bluebird/cover.webp?v=flowers-2") center/cover no-repeat;filter:blur(30px) saturate(.9);opacity:.55;mix-blend-mode:normal;pointer-events:none}
 .sealed::before{position:absolute}
 .sealed{background:var(--paper);background-image:none;padding:0;display:block}
 .petals,.flock,.depth{display:none}
