@@ -216,8 +216,9 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 .print-where .print-venue{position:relative;left:auto;top:auto;width:auto;font:600 calc(7.4 * var(--w))/1.1 var(--serif);letter-spacing:.075em;text-transform:uppercase;color:var(--ink)}
 .print-where .print-pin{position:absolute;right:100%;top:50%;width:calc(6.6 * var(--w));height:calc(6.6 * var(--w));margin-right:calc(1.6 * var(--w));transform:translateY(-56%)}
 .print-where .print-address{position:static;width:auto;margin-top:calc(1.4 * var(--w));font:600 calc(4.4 * var(--w))/1.1 var(--serif);letter-spacing:.035em;text-transform:uppercase;color:var(--ink)}
-.print-details-rule{position:absolute;left:35%;top:79%;width:30%}
-.print-details .print-cocktails{left:5%;top:83.2%;width:90%;font:italic 500 calc(3.95 * var(--w))/1.2 var(--serif);letter-spacing:.005em;color:var(--ink);opacity:.9;text-align:center;white-space:nowrap}
+.print-details .print-valet{position:absolute;left:5%;top:76.9%;width:90%;margin:0;font:italic 500 calc(3.5 * var(--w))/1.2 var(--serif);letter-spacing:.005em;color:var(--ink);opacity:.9;text-align:center;white-space:nowrap}
+.print-details-rule{position:absolute;left:35%;top:81.6%;width:30%}
+.print-details .print-cocktails{left:5%;top:85.6%;width:90%;font:italic 500 calc(3.95 * var(--w))/1.2 var(--serif);letter-spacing:.005em;color:var(--ink);opacity:.9;text-align:center;white-space:nowrap}
 .print-details .print-rsvp-nudge{position:absolute;left:5%;bottom:3.6%;width:90%;margin:0;font:600 calc(3.4 * var(--w))/1.2 var(--serif);letter-spacing:.18em;text-transform:uppercase;color:var(--ink);text-align:center;opacity:.8}
 @media(hover:hover){.print-when:hover .print-icon,.print-where:hover .print-venue{opacity:.8}}
 
