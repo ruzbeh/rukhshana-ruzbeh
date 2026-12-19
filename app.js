@@ -21,6 +21,8 @@
     body.classList.add('cover-ready');
     const loader = document.getElementById('card-loader');
     if (loader) { loader.classList.add('is-loaded'); setTimeout(() => loader.remove(), 1000); }
+    const film = document.getElementById('env-film');
+    if (film && !reducedMotion.matches) { film.preload = 'auto'; film.load(); }
   });
   const sealed = $('sealed');
   const envelope = $('envelope');
@@ -118,7 +120,7 @@
     sealedNames.replaceChildren(sealedGroom, sealedAnd, sealedBride);
     sealedNames.setAttribute('aria-label', 'Ruzbeh and Rukhshana');
     if (!guest) $('env-name').textContent = 'Ruzbeh & Rukhshana';
-    $('env-letter').dataset.src = 'assets/art/bluebird/card-1-groom.webp?v=groom-1';
+    $('env-letter').src = 'assets/art/bluebird/card-1-groom.webp?v=groom-1';
     document.querySelector('.rs-masthead span').textContent = 'Ruzbeh & Rukhshana';
     document.querySelector('.rsvp-signoff').textContent = 'With love, Ruzbeh & Rukhshana';
     document.title = document.title.replace('Rukhshana & Ruzbeh', 'Ruzbeh & Rukhshana');
@@ -165,7 +167,7 @@
     const groomFamilies = document.querySelector('.print-families');
     groomFamilies.classList.add('print-families--groom');
     const groomFrame = groomFamilies.querySelector('.print-frame');
-    groomFrame.dataset.src = groomFrame.dataset.groomSrc || 'assets/art/frame-unified-3-groom.svg?v=1';
+    groomFrame.src = groomFrame.dataset.groomSrc || 'assets/art/frame-unified-3-groom.svg?v=1';
     // The printed PDF carries the Patwa hosting wording.
     document.querySelector('.original-invitation').remove();
   }
@@ -636,6 +638,7 @@
   chooseStoryLayout();
   window.addEventListener('resize', () => { if (state !== 'film') chooseStoryLayout(); });
 
+  window.addEventListener('load', () => { score.preload = 'auto'; storyVideo.preload = 'auto'; }, {once: true});
   function warmUpVideo() {
     storyVideo.muted = true;
     const attempt = storyVideo.play();
@@ -884,12 +887,6 @@
   let openingRun = 0;
   async function openEnvelope() {
     if (state !== 'sealed') return;
-    document.querySelectorAll('[data-src]').forEach(el => { el.src = el.dataset.src; delete el.dataset.src; });
-    document.querySelectorAll('[data-poster]').forEach(el => { el.poster = el.dataset.poster; delete el.dataset.poster; });
-    body.classList.add('deck-ready');
-    const envFilm = document.getElementById('env-film');
-    if (envFilm && !reducedMotion.matches) { envFilm.preload = 'auto'; envFilm.load(); }
-    score.preload = 'auto'; storyVideo.preload = 'auto';
     const birdPose = getComputedStyle(perchedBird).transform;
     const birdArtPose = getComputedStyle(perchedBirdArt).transform;
     const birdStandsAside = (({x, y}) => Math.abs(x) > 0.5 || Math.abs(y) > 0.5)(currentTranslation(perchedBird));
