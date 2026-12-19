@@ -131,12 +131,11 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 .page-nav .page-count{font-size:14px;color:var(--ink)}
 @media(prefers-reduced-motion:reduce){.page-nav .turn-cue:not(.turn-cue--back){animation:none}}
 
-/* RSVP chip: sits in the page-nav, replaces the turn-back (Envelope) button visually. */
-.page-nav .bar-rsvp{order:-1;pointer-events:auto;animation:rsvp-pulse 2.4s ease-in-out 3s 4 both}
-.page-nav .bar-rsvp.is-hidden{opacity:0;pointer-events:none}
-.page-nav .bar-rsvp:not(.is-hidden)~.turn-cue--back{opacity:0;pointer-events:none;position:absolute}
+.bar-rsvp{position:absolute;left:2px;bottom:calc(100% + 8px);z-index:30;min-height:32px;height:32px;padding:0 18px;font-size:14px;animation:rsvp-pulse 2.4s ease-in-out 3s 4 both}
+.bar-rsvp[hidden]{display:none}
+body.is-sealed .bar-rsvp,body.is-playing-story .bar-rsvp{opacity:0;pointer-events:none}
 @keyframes rsvp-pulse{0%,100%{box-shadow:0 8px 18px rgba(28,44,91,.28),0 0 0 0 rgba(155,27,63,.4)}50%{box-shadow:0 8px 18px rgba(28,44,91,.28),0 0 0 10px rgba(155,27,63,0)}}
-@media(prefers-reduced-motion:reduce){.page-nav .bar-rsvp{animation:none}}
+@media(prefers-reduced-motion:reduce){.bar-rsvp{animation:none}}
 
 /* ---------- printed pages ---------- */
 .print-page,.stage-veil{background:var(--card-paper);background-image:none}
@@ -247,7 +246,8 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 .print-families--groom .print-people--compliments img.family-cameo{width:calc(5.4 * var(--w));height:calc(6.3 * var(--w))}
 
 /* ---------- RSVP keeps its flow, on the cover's paper ---------- */
-#rsvp{background:var(--card-paper) url("assets/art/bluebird/rsvp.webp?v=flowers-2") center/100% 100% no-repeat}
+#rsvp{background:var(--card-paper)}
+body.deck-ready #rsvp{background:var(--card-paper) url("assets/art/bluebird/rsvp.webp?v=flowers-2") center/100% 100% no-repeat}
 #rsvp .p-scene,#rsvp .frame--petals{display:none}
 #rsvp .rs-masthead{background-image:none}
 .curl{background-color:#f6ede3}

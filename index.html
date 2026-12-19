@@ -40,7 +40,7 @@
   <noscript><link rel="stylesheet" href="parents-handover.css?v=bluebird-4"></noscript>
   <link rel="stylesheet" href="real-flowers.css?v=bluebird-4" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="real-flowers.css?v=bluebird-4"></noscript>
-  <link rel="stylesheet" href="bluebird.css?v=rsvp-fix-1">
+  <link rel="stylesheet" href="bluebird.css?v=rsvp-top-1">
   <link rel="stylesheet" href="bluebird-art.css?v=dec1-fixes-1">
   <link rel="stylesheet" href="bluebird-rsvp.css?v=rsvp-4-list" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="bluebird-rsvp.css?v=rsvp-4-list"></noscript>
@@ -48,7 +48,7 @@
   <noscript><link rel="stylesheet" href="bird-motion.css?v=deck-dec6-1"></noscript>
   <link rel="stylesheet" href="bird-deck.css?v=deck-dec12-1" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="bird-deck.css?v=deck-dec12-1"></noscript>
-  <script src="app.js?v=bluebird-40-rsvp-fix" defer></script>
+  <script src="app.js?v=bluebird-41-rsvp-top" defer></script>
   <script src="bird-deck.js?v=deck-dec12-1" defer></script>
 </head>
 <body class="is-sealed theme-bluebird" data-handover="off" data-page-guide="off">
@@ -292,12 +292,12 @@
       <span class="page-count" id="page-count" aria-hidden="true">1 of 4</span>
       <button class="turn-cue" id="turn-cue" type="button" aria-label="Turn to the next page"><span>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
     </nav>
+    <button hidden class="chip chip--primary bar-rsvp" id="rsvp-button" type="button">RSVP</button>
     <button class="music-toggle" id="music-toggle" type="button" aria-pressed="true" aria-label="Music" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Music on</span></button>
     <div class="bottombar">
       <p class="swipe-hint" id="swipe-hint" aria-hidden="true">Swipe up or tap ↓ for the next page, swipe down to go back</p>
       <div class="bottombar-row">
         <div class="deck-dots" id="deck-dots" role="tablist" aria-label="Card pages"></div>
-        <button hidden class="chip chip--primary bar-rsvp" id="rsvp-button" type="button">RSVP</button>
       </div>
     </div>
   </main>
