@@ -2510,10 +2510,8 @@
   // Plain text only: in the owner's 12 Dec screenshot every emoji above U+FFFF from a wa.me link arrived as a "?" diamond.
   function inviteText(invitation) {
     return [
-      'We are delighted to invite you to celebrate the wedding of Rukhshana and Ruzbeh.',
-      'The wedding invite is attached with all the details. Your blessings and presence at the wedding will make this occasion truly special for us.',
-      invitation.link,
-      'Love Naazlina and Zarir.'
+      'We are delighted to invite you to celebrate the wedding of Rukhshana and Ruzbeh. \u{1F339}The wedding invite is attached with all the details. Your blessings and presence at the wedding will make this occasion truly special for us.\u{1F377} Love Naazlina and Zarir.\u{1F642}',
+      invitation.link
     ].join('\n');
   }
 
