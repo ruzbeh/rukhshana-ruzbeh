@@ -247,7 +247,8 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 .print-families--groom .print-people--compliments img.family-cameo{width:calc(5.4 * var(--w));height:calc(6.3 * var(--w))}
 
 /* ---------- RSVP keeps its flow, on the cover's paper ---------- */
-#rsvp{background:var(--card-paper) url("assets/art/bluebird/rsvp.webp?v=flowers-2") center/100% 100% no-repeat}
+#rsvp{background:var(--card-paper)}
+body.deck-ready #rsvp{background:var(--card-paper) url("assets/art/bluebird/rsvp.webp?v=flowers-2") center/100% 100% no-repeat}
 #rsvp .p-scene,#rsvp .frame--petals{display:none}
 #rsvp .rs-masthead{background-image:none}
 .curl{background-color:#f6ede3}
