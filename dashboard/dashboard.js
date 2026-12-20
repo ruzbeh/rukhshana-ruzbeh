@@ -864,10 +864,10 @@
         `Waiting longest: ${longest.name}, opened ${ago(longest.seen.lastAt)}.`,
         number ? h('a', {
           class: 'button button--whatsapp button--small',
-          href: `https://wa.me/${number}?text=${encodeURIComponent(reminderText(longest))}`,
+          href: `https://wa.me/${number}`,
           target: '_blank',
           rel: 'noopener',
-          onclick: () => markReminded(longest, renderKeepingPlace)
+          onclick: openWhatsApp(number, reminderText(longest), () => markReminded(longest, renderKeepingPlace))
         }, icon('chat'), 'Remind on WhatsApp') : null,
         seeAll);
     }
@@ -1321,8 +1321,19 @@
           h('p', {class: 'name', text: linkTitle(invitation.name)}),
           h('p', {class: 'when', text: [SIDE_NAMES[invitation.side], invitation.phone, queueStatus(invitation)].filter(Boolean).join(' · ')}))),
       h('p', {class: 'queue-message', text: message}),
-      h('a', {class: 'button button--whatsapp queue-open', href: `https://wa.me/${number}?text=${encodeURIComponent(message)}`,
-        target: '_blank', rel: 'noopener', onclick: event => sendFromQueue(invitation, event)}, icon('chat'), 'Open WhatsApp'),
+      h('a', {class: 'button button--whatsapp queue-open', href: `https://wa.me/${number}`,
+        target: '_blank', rel: 'noopener', onclick: async event => {
+          event.preventDefault();
+          const queue = state.queue;
+          if (!queue || queue.advancing) return;
+          await copyText(message);
+          if (queue.mode === 'invite') markWhatsAppSent(invitation);
+          else markReminded(invitation, renderKeepingPlace);
+          queue.advancing = true; queue.sent++;
+          toast('Message copied — paste it in WhatsApp');
+          window.open(`https://wa.me/${number}`, '_blank', 'noopener');
+          setTimeout(() => { if (state.queue !== queue) return; queue.handled.add(nameKey(invitation.name)); queue.advancing = false; renderQueue(); }, 1200);
+        }}, icon('chat'), 'Open WhatsApp'),
       active.length <= QUEUE_DOTS_UP_TO ? h('div', {class: 'queue-dots', 'aria-hidden': 'true'},
         active.map(name => h('i', {class: name === current ? 'is-now' : queue.handled.has(nameKey(name)) ? 'is-done' : ''}))) : null,
       h('p', {class: 'queue-next'}, pending[1] ? `Next: ${linkTitle(pending[1])} · ` : 'Last one · ',
@@ -1525,9 +1536,19 @@
       reply.note ? h('p', {class: 'note', text: `“${reply.note}”`}) : null);
   }
 
+  function openWhatsApp(number, message, onSend) {
+    return async event => {
+      event.preventDefault();
+      await copyText(message);
+      if (onSend) onSend();
+      toast('Message copied — paste it in WhatsApp');
+      window.open(`https://wa.me/${number}`, '_blank', 'noopener');
+    };
+  }
+
   function whatsappLink(label, number, message, onSend, tone = 'whatsapp') {
-    return h('a', {class: `button${tone ? ` button--${tone}` : ''}`, href: `https://wa.me/${number}?text=${encodeURIComponent(message)}`,
-      target: '_blank', rel: 'noopener', onclick: onSend}, icon('chat'), label);
+    return h('a', {class: `button${tone ? ` button--${tone}` : ''}`, href: `https://wa.me/${number}`,
+      target: '_blank', rel: 'noopener', onclick: openWhatsApp(number, message, onSend)}, icon('chat'), label);
   }
 
   function guestActions(row) {
@@ -1569,8 +1590,8 @@
       if (!number && !invitation.email) main.push(h('button', {class: 'button button--primary', type: 'button', onclick: () => openAddGuest({name: invitation.name, side: invitation.side})}, icon('plus'), 'Add a number or email'));
     } else if (!replied) {
       if (number) main.push(whatsappLink('Remind on WhatsApp', number, reminderText(invitation), () => markReminded(invitation, renderKeepingPlace)));
-      if (number) more.push(h('a', {class: 'button button--small', href: `https://wa.me/${number}?text=${encodeURIComponent(inviteText(invitation))}`,
-        target: '_blank', rel: 'noopener', onclick: () => markWhatsAppSent(invitation)}, icon('chat'), 'Resend invite'));
+      if (number) more.push(h('a', {class: 'button button--small', href: `https://wa.me/${number}`,
+        target: '_blank', rel: 'noopener', onclick: openWhatsApp(number, inviteText(invitation), () => markWhatsAppSent(invitation))}, icon('chat'), 'Resend invite'));
       else main.push(h('button', {class: 'button button--primary', type: 'button', onclick: async () => {
         if (await copyText(reminderText(invitation))) { toast('Reminder copied. Paste it in a message.'); markReminded(invitation, renderKeepingPlace); }
       }}, icon('copy'), 'Copy a reminder'));
@@ -1578,8 +1599,8 @@
     if (number) {
       more.push(h('a', {class: 'button button--small', href: telHref(invitation), onclick: () => startCall(invitation)}, icon('phone'), 'Call'));
     }
-    more.push(h('a', {class: 'button button--small', href: `https://wa.me/?text=${encodeURIComponent(inviteText(invitation))}`,
-      target: '_blank', rel: 'noopener', onclick: () => markWhatsAppSentToAnotherNumber(invitation)}, icon('chat'), 'Send to another number'));
+    more.push(h('a', {class: 'button button--small', href: 'https://wa.me/',
+      target: '_blank', rel: 'noopener', onclick: openWhatsApp('', inviteText(invitation), () => markWhatsAppSentToAnotherNumber(invitation))}, icon('chat'), 'Send to another number'));
     more.push(h('button', {class: 'button button--small', type: 'button', onclick: async () => {
       toast(await copyText(invitation.link) ? 'Their invitation link is copied' : 'Couldn’t copy on this phone');
     }}, icon('copy'), 'Copy link'));
@@ -2507,10 +2528,9 @@
     return '';
   }
 
-  // Plain text only: in the owner's 12 Dec screenshot every emoji above U+FFFF from a wa.me link arrived as a "?" diamond.
   function inviteText(invitation) {
     return [
-      'We are delighted to invite you to celebrate the wedding of Rukhshana and Ruzbeh. The wedding invite is attached with all the details. Your blessings and presence at the wedding will make this occasion truly special for us. Love Naazlina and Zarir.',
+      'We are delighted to invite you to celebrate the wedding of Rukhshana and Ruzbeh. \u{1F339}The wedding invite is attached with all the details. Your blessings and presence at the wedding will make this occasion truly special for us.\u{1F377} Love Naazlina and Zarir.\u{1F642}',
       invitation.link
     ].join('\n');
   }
@@ -2713,8 +2733,8 @@
       : [sideLabel ? `${sideLabel} · ` : '', h('span', {class: 'phone', text: invitation.phone})];
     return h('li', {class: 'send-row'},
       h('span', {class: 'grow'}, h('span', {class: 'name', text: invitation.name}), h('span', {class: 'when'}, ...meta)),
-      h('a', {class: `button button--small${again ? '' : ' button--whatsapp'}`, href: `https://wa.me/${number}?text=${encodeURIComponent(inviteText(invitation))}`,
-        target: '_blank', rel: 'noopener', onclick: () => markWhatsAppSent(invitation)}, icon('chat'), again ? 'Resend' : 'Send'));
+      h('a', {class: `button button--small${again ? '' : ' button--whatsapp'}`, href: `https://wa.me/${number}`,
+        target: '_blank', rel: 'noopener', onclick: openWhatsApp(number, inviteText(invitation), () => markWhatsAppSent(invitation))}, icon('chat'), again ? 'Resend' : 'Send'));
   }
 
   // The list re-draws a moment after the tap, so WhatsApp opens first and the next guest is on top on the way back.
