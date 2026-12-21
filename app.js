@@ -164,6 +164,10 @@
       'Aban & Soli Irani', 'Zenia Irani', 'Hanoz Daruwala & Monaz Khambatta',
       'Farida & Pervez', 'Pericher & Viraf', 'Mahiyar, Rohinton & Maharukh'
     ]);
+    const noFlowers = document.createElement('p');
+    noFlowers.className = 'print-no-flowers';
+    noFlowers.textContent = 'No flowers please';
+    document.querySelector('.print-rsvp-nudge').after(noFlowers);
     const groomFamilies = document.querySelector('.print-families');
     groomFamilies.classList.add('print-families--groom');
     const groomFrame = groomFamilies.querySelector('.print-frame');
