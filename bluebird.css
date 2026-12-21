@@ -220,7 +220,7 @@ body.is-sealed.bird-teaching .seal-tap-ripple{animation:seal-peck-ripple 7s 1.2s
 .print-details-rule{position:absolute;left:35%;top:81.6%;width:30%}
 .print-details .print-cocktails{left:5%;top:85.6%;width:90%;font:italic 500 calc(3.95 * var(--w))/1.2 var(--serif);letter-spacing:.005em;color:var(--ink);opacity:.9;text-align:center;white-space:nowrap}
 .print-details .print-rsvp-nudge{position:absolute;left:5%;bottom:5.8%;width:90%;margin:0;font:600 calc(3.4 * var(--w))/1.2 var(--serif);letter-spacing:.18em;text-transform:uppercase;color:var(--ink);text-align:center;opacity:.8}
-.print-details .print-no-flowers{position:absolute;left:5%;bottom:2.8%;width:90%;margin:0;font:italic 500 calc(3.2 * var(--w))/1.2 var(--serif);letter-spacing:.005em;color:var(--ink);opacity:.7;text-align:center}
+.print-details .print-no-flowers{position:absolute;left:5%;bottom:2.6%;width:90%;margin:0;font:italic 600 calc(3.7 * var(--w))/1.2 var(--serif);letter-spacing:.01em;color:var(--ink);text-align:center}
 @media(hover:hover){.print-when:hover .print-icon,.print-where:hover .print-venue{opacity:.8}}
 
 /* Page 3: blessings and compliments side by side, above the ses. Both families share one grid: the frame is blank

@@ -168,6 +168,14 @@
     noFlowers.className = 'print-no-flowers';
     noFlowers.textContent = 'No flowers please';
     document.querySelector('.print-rsvp-nudge').after(noFlowers);
+    const rsvpNoFlowers = () => {
+      const line = document.createElement('p');
+      line.className = 'rs-no-flowers';
+      line.textContent = noFlowers.textContent;
+      return line;
+    };
+    document.querySelector('.rs-step[data-step="3"]').append(rsvpNoFlowers());
+    document.getElementById('rsvp-done-text').after(rsvpNoFlowers());
     const groomFamilies = document.querySelector('.print-families');
     groomFamilies.classList.add('print-families--groom');
     const groomFrame = groomFamilies.querySelector('.print-frame');

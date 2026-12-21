@@ -192,6 +192,9 @@
 
 /* ---------- after sending: the head steps aside for the thank-you ---------- */
 #rsvp:has(#rsvp-done:not([hidden])) :is(.rs-progress,.p-rsvp-head,.rs-rule,.rs-subtitle,.party-reaction){display:none}
+#rsvp .rs-no-flowers{display:flex;align-items:center;justify-content:center;gap:calc(2 * var(--u));margin:calc(2.4 * var(--u)) 0 0;font:italic 600 max(16px,calc(4.8 * var(--u)))/1.2 var(--serif);color:var(--ink)}
+#rsvp .rs-no-flowers::before,#rsvp .rs-no-flowers::after{content:"";width:calc(1.5 * var(--u));aspect-ratio:1;background:var(--gold);transform:rotate(45deg)}
+#rsvp .p-done .rs-no-flowers{margin-top:0}
 #rsvp .p-done{margin:auto 0;padding:0;border:0;border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;gap:calc(2 * var(--u))}
 #rsvp .p-done[hidden]{display:none}
 #rsvp .p-done .p-head{font:400 calc(13 * var(--u))/1.05 var(--script);color:var(--ink);margin:0}
