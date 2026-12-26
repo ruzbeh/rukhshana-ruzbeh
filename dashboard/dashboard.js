@@ -1030,7 +1030,54 @@
     return digits.length >= 10 && digits.length <= 15 ? digits : '';
   }
 
+  // Opening WhatsApp or Messages proves nothing was sent, so only the person's own yes marks it.
+  function askIfSent(invitation, app, onYes, onNo = () => {}) {
+    let answered = false;
+    const answer = sent => {
+      if (answered) return;
+      answered = true;
+      dialog.close();
+      dialog.remove();
+      if (sent) onYes();
+      else onNo();
+    };
+    const dialog = h('dialog', {class: 'sheet', 'aria-label': 'Did you send it?', oncancel: () => answer(false)},
+      h('div', {class: 'sheet-body'},
+        h('div', {class: 'sheet-head'}, h('h2', {text: 'Did you send it?'})),
+        h('p', {class: 'fine', text: `${linkTitle(invitation.name)} · press send in ${app} first, then answer here.`}),
+        h('div', {class: 'sheet-actions'},
+          h('button', {class: 'button', type: 'button', onclick: () => answer(false)}, 'No, not sent'),
+          h('button', {class: 'button button--primary', type: 'button', onclick: () => answer(true)}, 'Yes, I sent it'))));
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  function notSentButton(invitation, channel) {
+    return h('button', {class: 'link-button', type: 'button', onclick: () => markNotSent(invitation, channel)}, 'Not sent');
+  }
+
+  function markNotSent(invitation, channel) {
+    const key = channel.toLowerCase();
+    const previous = invitation.sent;
+    invitation.sent = {...previous, [key]: ''};
+    renderKeepingPlace();
+    state.writesInFlight++;
+    call('markNotSent', {invitation: invitation.name, channel}).catch(() => {
+      invitation.sent = previous;
+      renderKeepingPlace();
+      toast('Couldn’t change that in the sheet');
+    }).finally(() => {
+      state.writesInFlight--;
+      state.lastWriteAt = Date.now();
+      if (!state.writesInFlight) load({quiet: true});
+    });
+  }
+
   function markReminded(invitation, refresh) {
+    askIfSent(invitation, 'WhatsApp or your messages', () => saveReminder(invitation, refresh));
+  }
+
+  function saveReminder(invitation, refresh) {
     const previous = invitation.remindedAt;
     invitation.remindedAt = new Date().toISOString();
     refresh();
@@ -1392,37 +1439,26 @@
           const queue = state.queue;
           if (!queue || queue.advancing) return;
           await copyText(message);
-          if (queue.mode === 'invite') markWhatsAppSent(invitation);
-          else markReminded(invitation, renderKeepingPlace);
-          queue.advancing = true; queue.sent++;
+          queue.advancing = true;
+          const moveOn = () => {
+            if (state.queue !== queue) return;
+            queue.sent++;
+            queue.handled.add(nameKey(invitation.name));
+            queue.advancing = false;
+            renderQueue();
+          };
+          askIfSent(invitation, 'WhatsApp', () => {
+            if (queue.mode === 'invite') noteWhatsAppSent(invitation);
+            else saveReminder(invitation, renderKeepingPlace);
+            moveOn();
+          }, () => { queue.advancing = false; });
           toast('Message copied — paste it in WhatsApp');
           window.open(whatsappChatUrl(number), '_blank', 'noopener');
-          setTimeout(() => { if (state.queue !== queue) return; queue.handled.add(nameKey(invitation.name)); queue.advancing = false; renderQueue(); }, 1200);
         }}, icon('chat'), 'Open WhatsApp'),
       active.length <= QUEUE_DOTS_UP_TO ? h('div', {class: 'queue-dots', 'aria-hidden': 'true'},
         active.map(name => h('i', {class: name === current ? 'is-now' : queue.handled.has(nameKey(name)) ? 'is-done' : ''}))) : null,
       h('p', {class: 'queue-next'}, pending[1] ? `Next: ${linkTitle(pending[1])} · ` : 'Last one · ',
         h('button', {class: 'link-button', type: 'button', onclick: skip}, 'Skip')));
-  }
-
-  // The next name shows a moment after the tap, so WhatsApp opens first and the next guest is ready on the way back.
-  // A second tap before then would log the same guest twice, so it is ignored.
-  function sendFromQueue(invitation, event) {
-    const queue = state.queue;
-    if (!queue || queue.advancing) {
-      event.preventDefault();
-      return;
-    }
-    queue.advancing = true;
-    if (queue.mode === 'invite') markWhatsAppSent(invitation);
-    else markReminded(invitation, renderKeepingPlace);
-    queue.sent++;
-    setTimeout(() => {
-      if (state.queue !== queue) return;
-      queue.handled.add(nameKey(invitation.name));
-      queue.advancing = false;
-      renderQueue();
-    }, 700);
   }
 
   function confirmRemove(invitations) {
@@ -1679,6 +1715,8 @@
       toast(await copyText(invitation.link) ? 'Their invitation link is copied' : 'Couldn’t copy on this phone');
     }}, icon('copy'), 'Copy link'));
     if (number && !replied) more.push(h('button', {class: 'link-button', type: 'button', onclick: () => openCallDialog(invitation)}, 'Log a call'));
+    ['WhatsApp', 'SMS'].filter(channel => sentBy(invitation, channel.toLowerCase())).forEach(channel =>
+      more.push(h('button', {class: 'link-button', type: 'button', onclick: () => markNotSent(invitation, channel)}, `${channel} was not sent`)));
     more.unshift(h('button', {class: 'button button--small', type: 'button', onclick: () => openReplyForm(invitation)},
       icon('edit'), replied ? 'Change their reply' : 'Add their reply'));
     return h('div', {class: 'guest-actions'},
@@ -2879,18 +2917,23 @@
     return h('li', {class: 'send-row'},
       h('span', {class: 'grow'}, h('span', {class: 'name', text: invitation.name}), h('span', {class: 'when'}, ...meta)),
       h('a', {class: `button button--small${again ? '' : ' button--whatsapp'}`, href: whatsappChatUrl(number),
-        target: '_blank', rel: 'noopener', onclick: openWhatsApp(number, inviteText(invitation), () => markWhatsAppSent(invitation))}, icon('chat'), again ? 'Resend' : 'Send'));
+        target: '_blank', rel: 'noopener', onclick: openWhatsApp(number, inviteText(invitation), () => markWhatsAppSent(invitation))}, icon('chat'), again ? 'Resend' : 'Send'),
+      again ? notSentButton(invitation, 'WhatsApp') : null);
   }
 
   // The list re-draws a moment after the tap, so WhatsApp opens first and the next guest is on top on the way back.
   function markWhatsAppSent(invitation) {
+    askIfSent(invitation, 'WhatsApp', () => noteWhatsAppSent(invitation));
+  }
+
+  function noteWhatsAppSent(invitation) {
     notePhoneSend(invitation, 'markWhatsApp', sent => ({...sent, whatsapp: new Date().toISOString(), by: {...sent.by, whatsapp: state.phoneOwner}}));
   }
 
   // A wa.me link without a number lets WhatsApp ask which contact, so the send is noted without one.
   function markWhatsAppSentToAnotherNumber(invitation) {
-    notePhoneSend(invitation, 'markWhatsApp', sent => ({...sent, whatsapp: new Date().toISOString(), by: {...sent.by, whatsapp: state.phoneOwner}}),
-      {phone: ''});
+    askIfSent(invitation, 'WhatsApp', () => notePhoneSend(invitation, 'markWhatsApp',
+      sent => ({...sent, whatsapp: new Date().toISOString(), by: {...sent.by, whatsapp: state.phoneOwner}}), {phone: ''}));
   }
 
   function notePhoneSend(invitation, action, change, extra = {}, redrawAfterMs = 700) {
@@ -2982,11 +3025,13 @@
     return h('li', {class: 'send-row'},
       h('span', {class: 'grow'}, h('span', {class: 'name', text: invitation.name}), h('span', {class: 'when'}, ...meta)),
       h('a', {class: `button button--small${again ? '' : ' button--primary'}`, href: smsHref(invitation),
-        onclick: () => markSmsSent(invitation)}, icon('sms'), again ? 'Resend' : 'Text'));
+        onclick: () => markSmsSent(invitation)}, icon('sms'), again ? 'Resend' : 'Text'),
+      again ? notSentButton(invitation, 'SMS') : null);
   }
 
   function markSmsSent(invitation) {
-    notePhoneSend(invitation, 'markSms', sent => ({...sent, sms: new Date().toISOString(), by: {...sent.by, sms: state.phoneOwner}}));
+    askIfSent(invitation, 'Messages', () => notePhoneSend(invitation, 'markSms',
+      sent => ({...sent, sms: new Date().toISOString(), by: {...sent.by, sms: state.phoneOwner}})));
   }
 
   // ---------- calls ----------
