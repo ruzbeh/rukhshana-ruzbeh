@@ -1258,3 +1258,8 @@ body.is-selecting .toast { bottom: calc(var(--tabs-height) + 84px + env(safe-are
 .progress i { display: block; height: 100%; background: var(--gold); }
 .group-progress { display: block; width: 100%; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .group-progress-line { display: flex; justify-content: space-between; gap: 8px; }
+
+.quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.quick { display: grid; justify-items: center; gap: 6px; padding: 16px 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--gold-soft); color: var(--ink); font: inherit; font-weight: 600; }
+.quick svg { width: 24px; height: 24px; }
+.next-up-main { width: 100%; justify-content: center; min-height: 48px; font-size: 16px; }

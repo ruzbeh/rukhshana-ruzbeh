@@ -158,9 +158,7 @@
 
   function shareRow() {
     return h('div', {class: 'account-row'},
-      h('button', {class: 'link-button', type: 'button', onclick: () => shareLink(`${location.origin}${location.pathname}#${pageLink()}`)}, 'Share a link to this page'),
-      state.view === 'overview' ? [h('span', {'aria-hidden': 'true', text: '·'}),
-        h('button', {class: 'link-button', type: 'button', onclick: () => shareLink(`${location.origin}/`)}, 'Share the wedding card')] : null);
+      h('button', {class: 'link-button', type: 'button', onclick: () => shareLink(`${location.origin}${location.pathname}#${pageLink()}`)}, 'Share a link to this page'));
   }
 
   function takeLinkFromAddress() {
@@ -466,6 +464,7 @@
 
   const ICONS = {
     chevron: '<path d="m9 6 6 6-6 6"/>',
+    chart: '<path d="M4 20h16"/><path d="M7 16.5v-5M12 16.5v-10M17 16.5v-7.5"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
     copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
     share: '<path d="M12 14.5V4m0 0L8.5 7.5M12 4l3.5 3.5"/><path d="M6 11v8.5h12V11"/>',
@@ -682,7 +681,7 @@
     if (notice) view.prepend(notice);
     if (state.view !== lastRenderedView) view.classList.add('is-entering');
     lastRenderedView = state.view;
-    $('masthead-hero').replaceChildren(...(state.view === 'overview' ? [heroRing()] : []).filter(Boolean));
+    $('masthead-hero').replaceChildren(...(state.view === 'live' ? [heroRing()] : []).filter(Boolean));
     view.append(shareRow());
     $('main').replaceChildren(view);
     history.replaceState(null, '', `${location.pathname}${location.search}#${pageLink()}`);
@@ -734,8 +733,19 @@
     return el;
   }
 
+  function quickActions() {
+    const action = (name, label, run) => h('button', {class: 'quick', type: 'button', onclick: run}, icon(name), h('span', {text: label}));
+    return h('div', {class: 'quick-actions'},
+      action('plus', 'Add a guest', () => openAddGuest()),
+      action('search', 'Find a guest', () => {
+        go('guests');
+        document.querySelector('.search input')?.focus();
+      }),
+      action('chat', 'Share the card', () => shareLink(`${location.origin}/`)),
+      action('chart', 'Analytics', () => go('live')));
+  }
+
   function renderOverview() {
-    const sum = totals();
     const list = invitations();
     if (!list.length && !replies().length && !openedElsewhere().length) {
       return h('div', {class: 'view'}, passwordCard(), noGuestsYet(), accountRow());
@@ -744,11 +754,8 @@
       passwordCard(),
       nextUpCard(),
       homeTiles(list),
-      groupProgressCard(),
+      quickActions(),
       Array.isArray(state.data.activity) ? liveCard() : null,
-      ornament(),
-      catererCard(sum),
-      state.side === 'all' ? familyCard() : null,
       attentionCard(),
       accountRow());
   }
@@ -906,7 +913,7 @@
     const notInvited = list.filter(item => !invitedAt(item));
     if (notInvited.length) {
       return nextUp(`${plural(notInvited.length, 'invitation')} not sent yet`, 'Send them by email, WhatsApp, SMS or a call.',
-        h('button', {class: 'button button--primary button--small', type: 'button', onclick: () => go('send')}, 'Send invitations'));
+        h('button', {class: 'button button--primary next-up-main', type: 'button', onclick: () => go('send')}, 'Send invitations'));
     }
     const quiet = list.filter(item => item.seen && !item.replied && !(item.remindedAt && !olderThan(item.remindedAt, REMIND_AGAIN_AFTER_MS)))
       .sort((a, b) => String(a.seen.lastAt).localeCompare(String(b.seen.lastAt)));
@@ -953,7 +960,7 @@
     return h('div', {class: 'stat-tiles stat-tiles--home'},
       homeTile('homeInvited', 'Invited', numbers.invited, numbers.total, todayChip(numbers.sentToday, `${numberFormat.format(numbers.sentToday)} today`), () => go('send')),
       homeTile('homeOpened', 'Opened', numbers.opened, null, todayChip(numbers.openedToday, `+${numberFormat.format(numbers.openedToday)} today`), () => showGuests('all')),
-      homeTile('homeReplied', 'Replied', numbers.replied, null, todayChip(numbers.repliedToday, `+${numberFormat.format(numbers.repliedToday)} today`), () => showGuests('all')));
+      homeTile('homeComing', 'Coming', totals().guests, null, todayChip(numbers.repliedToday, `+${plural(numbers.repliedToday, 'reply', 'replies')}`), () => showGuests('coming')));
   }
 
   const NAME_FILLER = /^(the|family|mr|mrs|ms|dr)$/i;
@@ -2240,7 +2247,7 @@
           fresh && !continued ? h('span', {class: 'chip chip--alert', text: 'New'}) : null)));
   }
 
-  const WHATS_NEW_ROWS = 5;
+  const WHATS_NEW_ROWS = 3;
 
   function liveCard() {
     const latestPerGuest = new Map();
@@ -2490,6 +2497,9 @@
       statTiles(),
       dayChart(),
       landingCard(invitations()),
+      groupProgressCard(),
+      catererCard(totals()),
+      state.side === 'all' ? familyCard() : null,
       h('div', {class: 'export-strip'},
         h('button', {class: 'button button--primary button--small', type: 'button', onclick: openExport}, icon('download'), 'Download Excel'),
         state.data.sheetUrl ? h('a', {class: 'button button--small', href: state.data.sheetUrl, target: '_blank', rel: 'noopener'}, icon('sheet'), 'Open the Google Sheet') : null),
