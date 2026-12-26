@@ -93,17 +93,19 @@
   const params = new URLSearchParams(location.search);
   const guest = guestName(params.get('guest') || params.get('g') || params.get('to'));
   const invitees = params.getAll('guest').length > 1 ? params.getAll('guest').map(guestName).filter(Boolean) : guest.split(/\s*(?:;|\n)\s*/).filter(Boolean);
+  const withoutListLabel = name => name.replace(/\s*\([^()]*\)$/, '') || name;
+  const shownGuest = withoutListLabel(guest);
   if (guest) {
     $('env-for').hidden = false;
-    $('env-name').textContent = guest;
+    $('env-name').textContent = shownGuest;
     $('env-name').classList.add('is-guest');
-    $('env-name').classList.toggle('is-long', guest.length > 18);
-    $('p-guest').replaceChildren(...invitees.map(name => { const line = document.createElement('span'); line.textContent = name; return line; }));
+    $('env-name').classList.toggle('is-long', shownGuest.length > 18);
+    $('p-guest').replaceChildren(...invitees.map(name => { const line = document.createElement('span'); line.textContent = withoutListLabel(name); return line; }));
     $('p-guest').classList.add('is-named');
-    $('p-guest').classList.toggle('is-long', guest.length > 18);
-    document.title = `For ${guest} · ${document.title}`;
-    envelope.setAttribute('aria-label', `Open the invitation for ${guest}`);
-    $('rsvp-name').value = guest.slice(0, 100);
+    $('p-guest').classList.toggle('is-long', shownGuest.length > 18);
+    document.title = `For ${shownGuest} · ${document.title}`;
+    envelope.setAttribute('aria-label', `Open the invitation for ${shownGuest}`);
+    $('rsvp-name').value = shownGuest.slice(0, 100);
     if (invitees.length > 1) $('env-name').textContent = invitees.join(', ');
     const envelopeNames = $('env-name').textContent;
     $('env-name').classList.toggle('is-long', envelopeNames.length > 18);
@@ -1729,7 +1731,7 @@
     if (!firstRow) return;
     const soloParty = guestRows.children.length === 1;
     const replyName = cleanName($('rsvp-name').value).slice(0, 100);
-    const invitationUnchanged = replyName === guest.slice(0, 100);
+    const invitationUnchanged = replyName === shownGuest.slice(0, 100);
     if (soloParty) firstGuestRenamed = false;
     if (!firstGuestRenamed) firstRow.querySelector('.guest-name').value = !soloParty && invitationUnchanged && invitedParty.length > 1 ? invitedParty[0] : replyName;
   }

@@ -11,7 +11,7 @@
   const NAME_JOINING_WORDS = /^(and|of|with)$/i;
   const capitalizeLowercaseName = name => /\p{Lu}/u.test(name) ? name
     : name.replace(/[^\s&-]+/g, (word, offset) => offset && NAME_JOINING_WORDS.test(word) ? word : word[0].toUpperCase() + word.slice(1));
-  const greetingName = invitation => capitalizeLowercaseName(invitation.name.replace(/^the\s+/i, ''));
+  const greetingName = invitation => capitalizeLowercaseName(invitation.name.replace(/^the\s+/i, '').replace(/\s*\([^()]*\)$/, ''));
   const STORE = 'wedding-dashboard:';
   const LIVE_EVERY_MS = 30 * 1000;
   const SIDE_LABELS = {all: 'Everyone', ruzbeh: 'Ruzbeh’s side', rukhshana: 'Rukhshana’s side', unassigned: 'No side set'};
