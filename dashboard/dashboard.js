@@ -64,6 +64,9 @@
     smsAll: false,
     callsAll: false,
     phoneOwner: SENDERS.includes(stored('phoneOwner')) ? stored('phoneOwner') : '',
+    phoneGroup: stored('phoneGroup'),
+    sendScope: '',
+    choosingPhoneSide: '',
     calling: storedCall(),
     callFor: '',
     writesInFlight: 0,
@@ -700,6 +703,7 @@
       passwordCard(),
       nextUpCard(),
       homeTiles(list),
+      groupProgressCard(),
       Array.isArray(state.data.activity) ? liveCard() : null,
       ornament(),
       catererCard(sum),
@@ -1315,10 +1319,10 @@
   }
 
   // WhatsApp opens one chat per tap and a page can't open several at once, so many guests go out one tap at a time.
-  function openQueue(invitations) {
+  function openQueue(invitations, mode = '') {
     const remindable = invitations.filter(item => !item.replied);
     const startOnReminder = remindable.length > 0 && invitations.every(item => invitedAt(item));
-    state.queue = {names: invitations.map(item => item.name), handled: new Set(), mode: startOnReminder ? 'remind' : 'invite', sent: 0, skipped: 0, advancing: false};
+    state.queue = {names: invitations.map(item => item.name), handled: new Set(), mode: mode || (startOnReminder ? 'remind' : 'invite'), sent: 0, skipped: 0, advancing: false};
     renderQueue();
     $('queue-dialog').showModal();
   }
@@ -1549,7 +1553,7 @@
     const sent = (invitation && invitation.sent) || {};
     const steps = [];
     const sentLine = (channel, how) => {
-      const who = SIDE_NAMES[sender(invitation, channel)];
+      const who = senderName(invitation, channel);
       return who ? `${who} sent the invitation ${how}` : `Invitation sent ${how}`;
     };
     if (sent.email) steps.push({at: sent.email, text: sentLine('email', 'by email')});
@@ -1557,7 +1561,7 @@
     if (sent.whatsapp) steps.push({at: sent.whatsapp, text: sentLine('whatsapp', 'on WhatsApp')});
     if (sent.sms) steps.push({at: sent.sms, text: sentLine('sms', 'by SMS')});
     if (sent.call) {
-      const caller = SIDE_NAMES[sent.call.by];
+      const caller = senderName(invitation, 'call');
       steps.push({at: sent.call.at, text: `${caller ? `${caller} called` : 'Called'}: ${CALL_STORY_WORDS[sent.call.result] || sent.call.result}${sent.call.note ? ` · “${sent.call.note}”` : ''}`});
     }
     if (row.seen) {
@@ -1686,7 +1690,7 @@
     if (!confirm(`Email the invitation to ${invitation.name} at ${invitation.email} now? Emails can’t be taken back.`)) return;
     button.disabled = true;
     try {
-      const reply = await call('sendEmails', {only: [invitation.name], by: state.phoneOwner});
+      const reply = await call('sendEmails', {only: [invitation.name], by: phoneSender()});
       if (reply.sent) toast(`Emailed ${invitation.name}`);
       else if (reply.failed && reply.failed.length) toast(`The email didn’t go: ${reply.failed[0].error}`);
       else toast(reply.quota === 0 ? 'Gmail has no emails left for today. Try tomorrow.' : 'Nothing was sent');
@@ -2567,6 +2571,69 @@
 
   const sentBy = (invitation, channel) => Boolean(invitation.sent && invitation.sent[channel]);
   const sender = (invitation, channel) => (invitation.sent && invitation.sent.by && invitation.sent.by[channel]) || '';
+  const senderGroup = (invitation, channel) => (invitation.sent && invitation.sent.from && invitation.sent.from[channel]) || '';
+  const senderName = (invitation, channel) => senderGroup(invitation, channel) || SIDE_NAMES[sender(invitation, channel)] || '';
+  const fromName = name => (name ? ` by ${name}` : '');
+  const phoneGroup = () => ((GROUPS[state.phoneOwner] || []).includes(state.phoneGroup) ? state.phoneGroup : '');
+  const phoneSender = () => [state.phoneOwner, phoneGroup()].filter(Boolean).join(' · ');
+  const scopeOf = (side, group) => `${side}|${group}`;
+  const ownScope = () => (phoneGroup() ? scopeOf(state.phoneOwner, phoneGroup()) : '');
+  const sendScope = () => {
+    const scope = state.sendScope === 'all' ? '' : state.sendScope || ownScope();
+    return state.side === 'all' || scope.startsWith(`${state.side}|`) ? scope : '';
+  };
+  const inScope = scope => item => scopeOf(item.side, item.group || '') === scope;
+  const sendList = () => (sendScope() ? state.data.invitations.filter(inScope(sendScope())) : invitations());
+  const scopeTitle = scope => {
+    const [side, group] = scope.split('|');
+    if (!group) return `${SIDE_NAMES[side]}’s side, no group`;
+    return group === SIDE_NAMES[side] ? `${group}’s guests` : `${SIDE_NAMES[side]}’s side · ${group}`;
+  };
+
+  function groupScopes(sides) {
+    return sides.flatMap(side => [...GROUPS[side], ''].map(group => {
+      const scope = scopeOf(side, group);
+      const list = state.data.invitations.filter(inScope(scope));
+      return {scope, side, group, total: list.length, done: list.filter(item => invitedAt(item)).length};
+    })).filter(entry => entry.total);
+  }
+
+  function showScope(scope) {
+    Object.assign(state, {sendScope: scope, whatsappAll: false, smsAll: false, callsAll: false});
+    if (state.view === 'send') renderKeepingPlace();
+    else go('send');
+  }
+
+  const stepLabel = label => (sendScope() ? label.replace(/^\d · /, '') : label);
+
+  const progressBar = (done, total) => h('span', {class: 'progress', 'aria-hidden': 'true'}, h('i', {style: `width:${total ? Math.round(done / total * 100) : 0}%`}));
+
+  function scopeCard(count) {
+    const scope = sendScope();
+    const others = groupScopes(state.side === 'all' ? SENDERS : [state.side]);
+    if (!scope && !others.some(entry => entry.group)) return null;
+    return h('section', {class: 'card scope-card'},
+      h('h3', {class: 'scope-title', text: scope ? scopeTitle(scope) : 'Everyone on this screen'}),
+      h('p', {class: 'fine', text: `${numberFormat.format(count.invited)} of ${numberFormat.format(count.total)} invited`}),
+      progressBar(count.invited, count.total),
+      h('details', {class: 'scope-others'}, h('summary', {text: 'Show another group'}),
+        h('div', {class: 'groups'},
+          h('button', {class: 'filter', type: 'button', 'aria-pressed': String(!scope), onclick: () => showScope('all')}, 'Everyone'),
+          others.map(entry => h('button', {class: 'filter', type: 'button', 'aria-pressed': String(entry.scope === scope), onclick: () => showScope(entry.scope)},
+            scopeTitle(entry.scope), h('b', {text: `${entry.done}/${entry.total}`}))))));
+  }
+
+  function groupProgressCard() {
+    const entries = groupScopes(state.side === 'all' ? SENDERS : [state.side]);
+    if (!entries.some(entry => entry.group)) return null;
+    return h('section', {class: 'card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'Invites by group'})),
+      entries.map(entry => h('button', {class: 'group-progress', type: 'button', onclick: () => showScope(entry.scope)},
+        h('span', {class: 'group-progress-line'},
+          h('span', {}, h('i', {class: `dot dot--${entry.side}`}), ` ${scopeTitle(entry.scope)}`),
+          h('b', {text: `${numberFormat.format(entry.done)} of ${numberFormat.format(entry.total)}`})),
+        progressBar(entry.done, entry.total))));
+  }
   const byWhom = side => (SIDE_NAMES[side] ? ` by ${SIDE_NAMES[side]}` : '');
   const lastCall = invitation => (invitation.sent && invitation.sent.call) || null;
   const answeredCallAt = invitation => (lastCall(invitation) && lastCall(invitation).result === 'Invited' ? lastCall(invitation).at : '');
@@ -2639,7 +2706,7 @@
   }
 
   function renderSend() {
-    const list = invitations();
+    const list = sendList();
     const count = sendCounts(list);
     if (state.emailQuota === null && !state.quotaLoading && !state.emailProblem && count.withEmail) fetchEmailQuota();
     return h('div', {class: 'view send-view'},
@@ -2649,11 +2716,14 @@
           ? 'Add your guests, then send by email, WhatsApp, SMS or a call. Every invitation sent is written to the Sent tab of the sheet.'
           : 'Sending here goes only to the invitations on this side.'})),
       phoneOwnerCard(),
-      guestListCard(count),
+      scopeCard(count),
+      sendScope() ? null : guestListCard(count),
+      sendScope() ? whatsappCard(list, count) : null,
       count.total ? emailCard(list, count) : null,
-      count.total ? whatsappCard(list, count) : null,
+      !sendScope() && count.total ? whatsappCard(list, count) : null,
       count.total ? smsCard(list, count) : null,
       count.total ? callsCard(list, count) : null,
+      sendScope() ? guestListCard(sendCounts(invitations())) : null,
       count.unreachable ? h('p', {class: 'fine send-note', text: `${plural(count.unreachable, 'invitation')} ${count.unreachable === 1 ? 'has' : 'have'} no phone or email yet. Add them to your file and upload it again.`}) : null);
   }
 
@@ -2665,7 +2735,7 @@
         if (file) openUpload(file);
       }});
     return h('section', {class: 'card'},
-      h('div', {class: 'card-head'}, h('p', {class: 'label', text: '1 · Guest list'})),
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: stepLabel('1 · Guest list')})),
       count.total
         ? h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.total)}), h('span', {class: 'big-unit', text: count.total === 1 ? 'invitation' : 'invitations'}))
         : h('p', {class: 'send-lead', text: 'One row per invitation in Excel: the name as printed on the card, the side, a WhatsApp number and an email.'}),
@@ -2711,7 +2781,7 @@
     const testAddress = h('input', {type: 'email', value: stored('testEmail'), placeholder: 'you@example.com', 'aria-label': 'Your email address', autocomplete: 'email'});
     const testButton = h('button', {class: 'button button--small', type: 'submit'}, 'Send test');
     return h('section', {class: 'card'},
-      h('div', {class: 'card-head'}, h('p', {class: 'label', text: '2 · Email'})),
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: stepLabel('2 · Email')})),
       h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.emailed)}),
         h('span', {class: 'big-unit', text: `of ${numberFormat.format(count.withEmail)} sent`})),
       h('p', {class: 'fine', text: !count.withEmail ? 'No email addresses on the list yet.'
@@ -2733,16 +2803,16 @@
       }}, testAddress, testButton) : null);
   }
 
-  async function sendEmails(pending, total, only = state.side === 'all' ? undefined : pending.map(item => item.name)) {
+  async function sendEmails(pending, total, only = state.side === 'all' && !(state.view === 'send' && sendScope()) ? undefined : pending.map(item => item.name)) {
     if (!total || state.sending) return;
-    const whose = state.side === 'all' ? '' : ` on ${SIDE_LABELS[state.side]}`;
+    const whose = state.view === 'send' && sendScope() ? ` for ${scopeTitle(sendScope())}` : state.side === 'all' ? '' : ` on ${SIDE_LABELS[state.side]}`;
     if (!confirm(`Send ${plural(total, 'invitation')}${whose} by email now? Emails can’t be taken back.`)) return;
     state.sending = {done: 0, total};
     renderKeepingPlace();
     let failed = 0;
     try {
       for (;;) {
-        const reply = await call('sendEmails', {only, by: state.phoneOwner});
+        const reply = await call('sendEmails', {only, by: phoneSender()});
         state.sending.done += reply.sent;
         failed += reply.failed.length;
         state.emailQuota = reply.quota;
@@ -2784,13 +2854,15 @@
       .sort((a, b) => String(b.sent.whatsapp).localeCompare(String(a.sent.whatsapp)));
     const shown = state.whatsappAll ? pending : pending.slice(0, 6);
     return h('section', {class: 'card'},
-      h('div', {class: 'card-head'}, h('p', {class: 'label', text: '3 · WhatsApp'})),
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: stepLabel('3 · WhatsApp')})),
       h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.whatsapped)}),
         h('span', {class: 'big-unit', text: `of ${numberFormat.format(count.withPhone)} done`})),
       h('p', {class: 'fine', text: !count.withPhone ? 'No WhatsApp numbers on the list yet.'
-        : 'Each tap opens WhatsApp with the invitation and their own link typed in. Press send there, then come back for the next one.'}),
+        : 'Each tap copies the invitation with their own link and opens their chat. Paste, press send, then come back for the next one.'}),
       pending.length ? h('details', {class: 'send-preview'}, h('summary', {text: 'See the message'}),
         h('p', {class: 'send-message', text: inviteText(pending[0])})) : null,
+      pending.length > 1 ? h('div', {class: 'send-actions'}, h('button', {class: 'button button--whatsapp', type: 'button',
+        onclick: () => openQueue(pending, 'invite')}, icon('chat'), `Send all ${numberFormat.format(pending.length)}, one after another`)) : null,
       pending.length ? h('ul', {class: 'send-list'}, shown.map(item => whatsappRow(item, false))) : null,
       pending.length > shown.length ? h('button', {class: 'link-button', type: 'button',
         onclick: () => { state.whatsappAll = true; renderKeepingPlace(); }}, `Show all ${numberFormat.format(pending.length)}`) : null,
@@ -2802,7 +2874,7 @@
   function whatsappRow(invitation, again) {
     const number = whatsappNumber(invitation.phone);
     const sideLabel = state.side === 'all' ? SIDE_NAMES[invitation.side] : '';
-    const meta = again ? [sender(invitation, 'whatsapp') ? `Opened in WhatsApp${byWhom(sender(invitation, 'whatsapp'))} · ${ago(invitation.sent.whatsapp)}` : `Opened in WhatsApp ${ago(invitation.sent.whatsapp)}`]
+    const meta = again ? [senderName(invitation, 'whatsapp') ? `Opened in WhatsApp${fromName(senderName(invitation, 'whatsapp'))} · ${ago(invitation.sent.whatsapp)}` : `Opened in WhatsApp ${ago(invitation.sent.whatsapp)}`]
       : [sideLabel ? `${sideLabel} · ` : '', h('span', {class: 'phone', text: invitation.phone})];
     return h('li', {class: 'send-row'},
       h('span', {class: 'grow'}, h('span', {class: 'name', text: invitation.name}), h('span', {class: 'when'}, ...meta)),
@@ -2824,9 +2896,11 @@
   function notePhoneSend(invitation, action, change, extra = {}, redrawAfterMs = 700) {
     const previous = invitation.sent;
     invitation.sent = change({email: '', whatsapp: '', sms: '', emailError: '', call: null, ...(previous || {}), by: {...((previous && previous.by) || {})}});
+    const channel = action.replace('mark', '').toLowerCase();
+    invitation.sent.from = {...((previous && previous.from) || {}), [channel]: phoneGroup()};
     setTimeout(renderKeepingPlace, redrawAfterMs);
     state.writesInFlight++;
-    call(action, {invitation: invitation.name, phone: invitation.phone, by: state.phoneOwner, ...extra}).catch(error => {
+    call(action, {invitation: invitation.name, phone: invitation.phone, by: phoneSender(), ...extra}).catch(error => {
       invitation.sent = previous;
       renderKeepingPlace();
       if (error.locked) load();
@@ -2841,22 +2915,38 @@
   // ---------- whose phone ----------
 
   function phoneOwnerCard() {
+    if (state.choosingPhoneSide) return phoneGroupCard(state.choosingPhoneSide);
+    if (state.phoneOwner && !state.phoneGroup) return phoneGroupCard(state.phoneOwner);
     if (state.phoneOwner) {
-      return h('p', {class: 'fine owner-line'}, `This is ${SIDE_NAMES[state.phoneOwner]}’s phone · `,
+      const who = phoneGroup() && phoneGroup() !== SIDE_NAMES[state.phoneOwner]
+        ? `${SIDE_NAMES[state.phoneOwner]}’s side · ${phoneGroup()}` : `${SIDE_NAMES[state.phoneOwner]}`;
+      return h('p', {class: 'fine owner-line'}, `This phone: ${who} · `,
         h('button', {class: 'link-button', type: 'button', onclick: () => choosePhoneOwner('')}, 'Change'));
     }
     return h('section', {class: 'card owner-card'},
       h('div', {class: 'card-head'}, h('p', {class: 'label', text: 'Whose phone is this?'})),
       h('p', {class: 'fine', text: 'Texts and calls go out from this phone’s number. Each one is noted with who sent it, so you two never call the same person twice.'}),
-      h('div', {class: 'send-actions'}, SENDERS.map(side => h('button', {class: 'button', type: 'button', onclick: () => choosePhoneOwner(side)},
+      h('div', {class: 'send-actions'}, SENDERS.map(side => h('button', {class: 'button', type: 'button', onclick: () => { state.choosingPhoneSide = side; renderKeepingPlace(); }},
         h('i', {class: `dot dot--${side}`}), SIDE_NAMES[side]))));
   }
 
+  function phoneGroupCard(side) {
+    return h('section', {class: 'card owner-card'},
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: `${SIDE_NAMES[side]}’s side: whose phone?`})),
+      h('p', {class: 'fine', text: 'This phone then opens on that group’s guests. You can still open other groups.'}),
+      h('div', {class: 'groups'},
+        GROUPS[side].map(group => h('button', {class: 'filter', type: 'button', onclick: () => choosePhoneOwner(side, group)}, group)),
+        h('button', {class: 'filter', type: 'button', onclick: () => choosePhoneOwner(side, 'all')}, 'Show all guests')),
+      h('button', {class: 'link-button', type: 'button', onclick: () => choosePhoneOwner('')}, 'Back'));
+  }
+
   // Choosing the phone no longer narrows the lists to that side: a side picked for you hid the other family's guests.
-  function choosePhoneOwner(side) {
-    state.phoneOwner = side;
+  function choosePhoneOwner(side, group = '') {
+    Object.assign(state, {phoneOwner: side, phoneGroup: group, choosingPhoneSide: '', sendScope: '', whatsappAll: false});
     if (side) remember('phoneOwner', side);
     else forget('phoneOwner');
+    if (group) remember('phoneGroup', group);
+    else forget('phoneGroup');
     renderKeepingPlace();
   }
 
@@ -2868,7 +2958,7 @@
     const done = reachable.filter(item => sentBy(item, 'sms')).sort((a, b) => String(b.sent.sms).localeCompare(String(a.sent.sms)));
     const shown = state.smsAll ? pending : pending.slice(0, 6);
     return h('section', {class: 'card'},
-      h('div', {class: 'card-head'}, h('p', {class: 'label', text: '4 · SMS'})),
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: stepLabel('4 · SMS')})),
       h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.texted)}),
         h('span', {class: 'big-unit', text: `of ${numberFormat.format(count.withPhone)} done`})),
       h('p', {class: 'fine', text: !count.withPhone ? 'No phone numbers on the list yet.'
@@ -2886,7 +2976,7 @@
 
   function smsRow(invitation, again) {
     const sideLabel = state.side === 'all' ? SIDE_NAMES[invitation.side] : '';
-    const meta = again ? [`Opened in Messages${byWhom(sender(invitation, 'sms'))} · ${ago(invitation.sent.sms)}`]
+    const meta = again ? [`Opened in Messages${fromName(senderName(invitation, 'sms'))} · ${ago(invitation.sent.sms)}`]
       : [sideLabel ? `${sideLabel} · ` : '', h('span', {class: 'phone', text: invitation.phone}),
         sentBy(invitation, 'whatsapp') ? h('span', {class: 'send-tag', text: 'Sent on WhatsApp'}) : null];
     return h('li', {class: 'send-row'},
@@ -2910,7 +3000,7 @@
     const pending = [...neverCalled, ...tryAgain];
     const shown = state.callsAll ? pending : pending.slice(0, 6);
     return h('section', {class: 'card'},
-      h('div', {class: 'card-head'}, h('p', {class: 'label', text: '5 · Calls'})),
+      h('div', {class: 'card-head'}, h('p', {class: 'label', text: stepLabel('5 · Calls')})),
       h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.called)}),
         h('span', {class: 'big-unit', text: `of ${numberFormat.format(count.withPhone)} invited`})),
       h('p', {class: 'fine', text: !count.withPhone ? 'No phone numbers on the list yet.'
@@ -2928,7 +3018,7 @@
     const call = lastCall(invitation);
     const sideLabel = state.side === 'all' ? SIDE_NAMES[invitation.side] : '';
     const meta = call
-      ? [`${CALL_ROW_LEADS[call.result] || ''}${CALL_ROW_LEADS[call.result] ? 'called' : 'Called'}${byWhom(call.by)} · ${ago(call.at)}`,
+      ? [`${CALL_ROW_LEADS[call.result] || ''}${CALL_ROW_LEADS[call.result] ? 'called' : 'Called'}${fromName(senderName(invitation, 'call'))} · ${ago(call.at)}`,
         call.note ? h('span', {class: 'call-note', text: `“${call.note}”`}) : null]
       : [sideLabel ? `${sideLabel} · ` : '', h('span', {class: 'phone', text: invitation.phone})];
     return h('li', {class: 'send-row'},
@@ -3322,9 +3412,10 @@
     forget('key');
     forget('snapshot');
     forget('phoneOwner');
+    forget('phoneGroup');
     forget('calling');
     Object.assign(state, {data: null, fetchedAt: 0, signature: '', liveOk: false, exportData: null, freshKeys: new Set(),
-      phoneOwner: '', calling: null, callFor: '', guestOpen: '', guestToOpenAfterLoad: ''});
+      phoneOwner: '', phoneGroup: '', sendScope: '', choosingPhoneSide: '', calling: null, callFor: '', guestOpen: '', guestToOpenAfterLoad: ''});
     showConnect(hadPassword ? {message: 'Logged out of this phone.'} : {mode: 'link', message: 'Logged out. Paste the link from the Summary tab of the RSVP sheet to come back.'});
   }
 

@@ -1250,3 +1250,11 @@ body.is-selecting .toast { bottom: calc(var(--tabs-height) + 84px + env(safe-are
 .groups { display: flex; flex-wrap: wrap; gap: 6px; }
 .field select, .group-picker { min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
 .group-picker { min-height: 44px; border-radius: 999px; }
+
+.scope-title { margin: 0; font-size: 18px; }
+.scope-others summary { margin-top: 10px; font-weight: 600; cursor: pointer; }
+.scope-others .groups { margin-top: 10px; }
+.progress { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--gold); }
+.group-progress { display: block; width: 100%; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.group-progress-line { display: flex; justify-content: space-between; gap: 8px; }
