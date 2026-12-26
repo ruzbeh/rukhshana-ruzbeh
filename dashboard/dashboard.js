@@ -1452,8 +1452,8 @@
             else saveReminder(invitation, renderKeepingPlace);
             moveOn();
           }, () => { queue.advancing = false; });
-          toast('Message copied — paste it in WhatsApp');
-          showWhatsAppChat(number);
+          toast(ON_PHONE ? 'Message typed in WhatsApp — press send there' : 'Message copied — paste it in WhatsApp');
+          showWhatsAppChat(number, message);
         }}, icon('chat'), 'Open WhatsApp'),
       active.length <= QUEUE_DOTS_UP_TO ? h('div', {class: 'queue-dots', 'aria-hidden': 'true'},
         active.map(name => h('i', {class: name === current ? 'is-now' : queue.handled.has(nameKey(name)) ? 'is-done' : ''}))) : null,
@@ -1647,8 +1647,9 @@
   }
 
   // A wa.me tab stays behind on phones and is what people land on when they come back, so open the app itself.
-  function showWhatsAppChat(number) {
-    if (ON_PHONE) window.location.href = number ? `whatsapp://send?phone=${number}` : 'whatsapp://send';
+  function showWhatsAppChat(number, message) {
+    const typed = `text=${encodeURIComponent(message)}`;
+    if (ON_PHONE) window.location.href = number ? `whatsapp://send?phone=${number}&${typed}` : `whatsapp://send?${typed}`;
     else window.open(whatsappChatUrl(number), '_blank', 'noopener');
   }
 
@@ -1657,8 +1658,8 @@
       event.preventDefault();
       await copyText(message);
       if (onSend) onSend();
-      toast('Message copied — paste it in WhatsApp');
-      showWhatsAppChat(number);
+      toast(ON_PHONE ? 'Message typed in WhatsApp — press send there' : 'Message copied — paste it in WhatsApp');
+      showWhatsAppChat(number, message);
     };
   }
 
@@ -2902,7 +2903,8 @@
       h('p', {class: 'big'}, h('span', {class: 'big-number', text: numberFormat.format(count.whatsapped)}),
         h('span', {class: 'big-unit', text: `of ${numberFormat.format(count.withPhone)} done`})),
       h('p', {class: 'fine', text: !count.withPhone ? 'No WhatsApp numbers on the list yet.'
-        : 'Each tap copies the invitation with their own link and opens their chat. Paste, press send, then come back for the next one.'}),
+        : ON_PHONE ? 'Each tap opens their chat with the invitation and their own link typed in. Press send, then come back for the next one.'
+          : 'Each tap copies the invitation with their own link and opens their chat. Paste, press send, then come back for the next one.'}),
       pending.length ? h('details', {class: 'send-preview'}, h('summary', {text: 'See the message'}),
         h('p', {class: 'send-message', text: inviteText(pending[0])})) : null,
       pending.length > 1 ? h('div', {class: 'send-actions'}, h('button', {class: 'button button--whatsapp', type: 'button',
