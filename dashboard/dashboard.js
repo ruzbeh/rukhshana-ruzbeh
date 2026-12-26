@@ -11,6 +11,19 @@
   const NAME_JOINING_WORDS = /^(and|of|with)$/i;
   const capitalizeLowercaseName = name => /\p{Lu}/u.test(name) ? name
     : name.replace(/[^\s&-]+/g, (word, offset) => offset && NAME_JOINING_WORDS.test(word) ? word : word[0].toUpperCase() + word.slice(1));
+  const linkWithHiddenListLabel = link => {
+    let url;
+    try { url = new URL(link); } catch (error) { return link; }
+    const labelled = (url.searchParams.get('guest') || '').match(/^(.*\S)\s*\(([^()]*)\)$/);
+    if (!labelled || url.pathname !== '/') return link;
+    const code = btoa(String.fromCharCode(...new TextEncoder().encode(labelled[2]))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    url.searchParams.set('guest', labelled[1]);
+    url.searchParams.set('k', code);
+    return url.href;
+  };
+  const hideListLabels = data => {
+    ((data && data.invitations) || []).forEach(item => { if (item.link) item.link = linkWithHiddenListLabel(item.link); });
+  };
   const greetingName = invitation => capitalizeLowercaseName(invitation.name.replace(/^the\s+/i, '').replace(/\s*\([^()]*\)$/, ''));
   const STORE = 'wedding-dashboard:';
   const GROUPS = {ruzbeh: ['Dad', 'Mom', 'Zenia', 'Ruzbeh', 'Common', 'Demo'], rukhshana: ['Dad', 'Mom', 'Xerxes', 'Rukhshana', 'Common', 'Demo']};
@@ -353,6 +366,7 @@
     try {
       const data = await call('dashboard');
       if (!demo && !accessKey()) return;
+      hideListLabels(data);
       if (state.writesInFlight || state.lastWriteAt > startedAt) { state.reloadWanted = true; return; }
       const signature = dataSignature(data);
       state.fetchedAt = Date.now();
@@ -3666,6 +3680,7 @@
     if (!demo) {
       try {
         const snapshot = JSON.parse(stored('snapshot') || 'null');
+        if (snapshot) hideListLabels(snapshot.data);
         if (snapshot && snapshot.data) Object.assign(state, {data: snapshot.data, fetchedAt: snapshot.fetchedAt, signature: dataSignature(snapshot.data)});
       } catch (error) { forget('snapshot'); }
     }

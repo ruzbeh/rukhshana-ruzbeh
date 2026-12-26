@@ -91,7 +91,13 @@
     : name.replace(/[^\s&;-]+/g, (word, offset) => offset && NAME_JOINING_WORDS.test(word) ? word : word[0].toUpperCase() + word.slice(1));
   const guestName = value => capitalizeLowercaseName(cleanName(value));
   const params = new URLSearchParams(location.search);
-  const guest = guestName(params.get('guest') || params.get('g') || params.get('to'));
+  const decodedListLabel = code => {
+    try { return new TextDecoder('utf-8', {fatal: true}).decode(Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))); }
+    catch (error) { return ''; }
+  };
+  const linkedGuest = guestName(params.get('guest') || params.get('g') || params.get('to'));
+  const listLabel = guestName(decodedListLabel(params.get('k') || ''));
+  const guest = linkedGuest && listLabel ? `${linkedGuest} (${listLabel})` : linkedGuest;
   const invitees = params.getAll('guest').length > 1 ? params.getAll('guest').map(guestName).filter(Boolean) : guest.split(/\s*(?:;|\n)\s*/).filter(Boolean);
   const withoutListLabel = name => name.replace(/\s*\([^()]*\)$/, '') || name;
   const shownGuest = withoutListLabel(guest);
