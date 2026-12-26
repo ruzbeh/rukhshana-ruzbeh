@@ -1453,7 +1453,7 @@
             moveOn();
           }, () => { queue.advancing = false; });
           toast('Message copied — paste it in WhatsApp');
-          window.open(whatsappChatUrl(number), '_blank', 'noopener');
+          showWhatsAppChat(number);
         }}, icon('chat'), 'Open WhatsApp'),
       active.length <= QUEUE_DOTS_UP_TO ? h('div', {class: 'queue-dots', 'aria-hidden': 'true'},
         active.map(name => h('i', {class: name === current ? 'is-now' : queue.handled.has(nameKey(name)) ? 'is-done' : ''}))) : null,
@@ -1646,13 +1646,19 @@
     return number ? `https://web.whatsapp.com/send?phone=${number}` : 'https://web.whatsapp.com/';
   }
 
+  // A wa.me tab stays behind on phones and is what people land on when they come back, so open the app itself.
+  function showWhatsAppChat(number) {
+    if (ON_PHONE) window.location.href = number ? `whatsapp://send?phone=${number}` : 'whatsapp://send';
+    else window.open(whatsappChatUrl(number), '_blank', 'noopener');
+  }
+
   function openWhatsApp(number, message, onSend) {
     return async event => {
       event.preventDefault();
       await copyText(message);
       if (onSend) onSend();
       toast('Message copied — paste it in WhatsApp');
-      window.open(whatsappChatUrl(number), '_blank', 'noopener');
+      showWhatsAppChat(number);
     };
   }
 
