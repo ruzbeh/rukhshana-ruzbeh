@@ -13,6 +13,8 @@
     : name.replace(/[^\s&-]+/g, (word, offset) => offset && NAME_JOINING_WORDS.test(word) ? word : word[0].toUpperCase() + word.slice(1));
   const greetingName = invitation => capitalizeLowercaseName(invitation.name.replace(/^the\s+/i, '').replace(/\s*\([^()]*\)$/, ''));
   const STORE = 'wedding-dashboard:';
+  const GROUPS = {ruzbeh: ['Dad', 'Mom', 'Zenia', 'Ruzbeh', 'Common'], rukhshana: ['Dad', 'Mom', 'Xerxes', 'Rukhshana', 'Common']};
+  const NO_GROUP = 'none';
   const LIVE_EVERY_MS = 30 * 1000;
   const SIDE_LABELS = {all: 'Everyone', ruzbeh: 'Ruzbeh’s side', rukhshana: 'Rukhshana’s side', unassigned: 'No side set'};
   const SIGNATURE_BY_SIDE = {ruzbeh: 'Ruzbeh & Rukhshana', rukhshana: 'Rukhshana & Ruzbeh', unassigned: 'Ruzbeh & Rukhshana'};
@@ -68,6 +70,7 @@
     lastWriteAt: 0,
     reloadWanted: false,
     side: 'all',
+    group: 'all',
     view: firstView(stored('view')),
     guestFilter: 'all',
     guestQuery: '',
@@ -231,6 +234,12 @@
       demoData.invitations.push(...back);
       return {ok: true, restored: back.map(item => item.name)};
     }
+    if (action === 'setGroup') {
+      const keys = new Set(extra.names.map(nameKey));
+      const changed = demoData.invitations.filter(item => keys.has(nameKey(item.name)));
+      changed.forEach(item => { item.group = extra.group; });
+      return {ok: true, changed: changed.map(item => item.name), skipped: []};
+    }
     if (action === 'editGuest') {
       const input = extra.guest;
       const known = demoData.invitations.find(item => nameKey(item.name) === nameKey(input.name));
@@ -238,7 +247,7 @@
       if (input.newName && demoData.invitations.some(item => item !== known && nameKey(item.name) === nameKey(input.newName))) {
         throw new Error('That name is already on your list');
       }
-      Object.assign(known, {name: input.newName || known.name, side: input.side || 'unassigned', phone: input.phone, email: input.email});
+      Object.assign(known, {name: input.newName || known.name, side: input.side || 'unassigned', group: input.group, phone: input.phone, email: input.email});
       return {ok: true, guest: {name: known.name, side: known.side, phone: known.phone, email: known.email}};
     }
     if (action === 'matchReply') {
@@ -278,7 +287,7 @@
       extra.guests.forEach(guest => {
         const known = demoData.invitations.find(item => nameKey(item.name) === nameKey(guest.name));
         if (known) { Object.assign(known, {phone: guest.phone || known.phone, email: guest.email || known.email}); updated++; return; }
-        demoData.invitations.push({name: guest.name, side: guest.side || 'unassigned', phone: guest.phone, email: guest.email,
+        demoData.invitations.push({name: guest.name, side: guest.side || 'unassigned', group: guest.group || '', phone: guest.phone, email: guest.email,
           link: `https://twors.one/?guest=${encodeURIComponent(guest.name)}`, remindedAt: '', replied: false,
           attending: null, partySize: 0, seen: null, sent: null});
         added++;
@@ -1063,7 +1072,57 @@
     return [...listed, ...offList].map(row => ({...row, status: guestStatus(row)}));
   }
 
-  const guestRows = () => allGuestRows().filter(inSide);
+  const groupsShown = () => state.view === 'guests' && state.side !== 'all';
+  const groupOfRow = row => (row.invitation && row.invitation.group) || '';
+  const inGroup = row => !groupsShown() || state.group === 'all' || (state.group === NO_GROUP ? Boolean(row.invitation) && !groupOfRow(row) : groupOfRow(row) === state.group);
+  const guestRows = () => allGuestRows().filter(row => inSide(row) && inGroup(row));
+
+  function groupBar() {
+    const rows = allGuestRows().filter(inSide);
+    const ungrouped = rows.filter(row => row.invitation && !groupOfRow(row)).length;
+    const choices = [['all', 'All', rows.length],
+      ...GROUPS[state.side].map(group => [group, group, rows.filter(row => groupOfRow(row) === group).length]),
+      ...(ungrouped || state.group === NO_GROUP ? [[NO_GROUP, 'No group', ungrouped]] : [])];
+    return h('div', {class: 'groups', role: 'group', 'aria-label': 'Family group'}, choices.map(([value, label, count]) => h('button', {
+      class: 'filter', type: 'button', 'aria-pressed': String(state.group === value),
+      onclick: () => {
+        state.group = value;
+        state.selected = new Set();
+        renderKeepingPlace();
+      }
+    }, label, h('b', {text: numberFormat.format(count)}))));
+  }
+
+  async function setGroupForPicked(invitations, group) {
+    try {
+      const reply = await call('setGroup', {names: invitations.map(item => item.name), group});
+      toast(`${plural(reply.changed.length, 'guest')} ${group ? `now under ${group}` : 'taken out of their group'}`);
+      stopSelecting();
+      await load();
+    } catch (error) {
+      if (error.locked) { load(); return; }
+      toast(`Couldn’t set the group: ${error.message}`);
+    }
+  }
+
+  function groupPicker(picked) {
+    const sides = [...new Set(picked.map(item => item.side))];
+    if (sides.length !== 1 || !GROUPS[sides[0]]) return null;
+    return h('select', {class: 'group-picker', 'aria-label': 'Move the selected guests to a group', onchange: event => {
+      const chosen = event.target.value;
+      setGroupForPicked(picked, chosen === NO_GROUP ? '' : chosen);
+    }}, h('option', {value: '', text: 'Group…', disabled: true, selected: true}),
+      ...GROUPS[sides[0]].map(group => h('option', {value: group, text: group})),
+      h('option', {value: NO_GROUP, text: 'No group'}));
+  }
+
+  function fillGroupChoices(chosen = '') {
+    const form = $('add-guest-form');
+    const groups = GROUPS[form.elements.side.value] || [];
+    $('add-guest-group').hidden = !groups.length;
+    form.elements.group.replaceChildren(h('option', {value: '', text: 'No group'}), ...groups.map(group => h('option', {value: group, text: group})));
+    form.elements.group.value = groups.includes(chosen) ? chosen : '';
+  }
 
   function guestStatus(row) {
     const answer = row.reply || (row.invitation && row.invitation.replied ? row.invitation : null);
@@ -1194,6 +1253,7 @@
         h('div', {class: 'head-actions'},
           listed && !state.selecting ? h('button', {class: 'button button--small', type: 'button', onclick: startSelecting}, icon('check'), 'Select') : null,
           h('button', {class: 'button button--primary button--small', type: 'button', onclick: () => openAddGuest()}, icon('plus'), 'Add'))),
+      groupsShown() ? groupBar() : null,
       all.length ? h('div', {class: 'tools'},
         state.selecting ? selectionBar : null,
         searchBox(state.guestQuery, 'Search names, guests, notes', value => { state.guestQuery = value; renderGuestList(); renderSelection(); }),
@@ -1250,6 +1310,7 @@
         icon('chat'), `WhatsApp ${numberFormat.format(withWhatsApp.length)}`),
       toEmail.length ? h('button', {class: 'button button--on-band', type: 'button', disabled: Boolean(state.sending),
         onclick: () => sendEmails(toEmail, toEmail.length, toEmail.map(item => item.name))}, icon('mail'), `Email ${numberFormat.format(toEmail.length)}`) : null,
+      groupPicker(picked),
       h('button', {class: 'button button--on-band button--remove', type: 'button', onclick: () => confirmRemove(picked)}, icon('trash'), 'Remove'));
   }
 
@@ -1476,6 +1537,7 @@
   function guestContact(row) {
     const invitation = row.invitation;
     const bits = [SIDE_LABELS[row.side] || SIDE_LABELS.unassigned];
+    if (invitation && invitation.group) bits.push(invitation.group);
     if (invitation && invitation.phone) bits.push(invitation.phone);
     if (invitation && !invitation.phone && !invitation.email) bits.push('No phone or email');
     return [...bits.flatMap((text, index) => [index ? ' · ' : null, h('span', {text})]),
@@ -1824,6 +1886,7 @@
     form.elements.name.value = prefill.name || '';
     const side = SENDERS.includes(prefill.side) ? prefill.side : state.side !== 'all' ? state.side : '';
     form.querySelectorAll('input[name="side"]').forEach(radio => { radio.checked = radio.value === side; });
+    fillGroupChoices(prefill.group || (side === state.side ? state.group : ''));
     $('add-guest-error').hidden = true;
     noteKnownGuest();
     if ($('guest-dialog').open) $('guest-dialog').close();
@@ -1848,7 +1911,7 @@
   }
 
   function openEditGuest(invitation) {
-    openAddGuest({name: invitation.name, side: invitation.side});
+    openAddGuest({name: invitation.name, side: invitation.side, group: invitation.group || NO_GROUP});
     const form = $('add-guest-form');
     state.editing = invitation.name;
     form.elements.phone.value = invitation.phone || '';
@@ -1872,6 +1935,7 @@
       ? `${known.name} is already on your list${known.phone ? ` (${known.phone})` : ''}. Saving fills in or changes their side, number and email.` : '';
     if (known && !form.elements.side.value && SENDERS.includes(known.side)) {
       form.querySelectorAll('input[name="side"]').forEach(radio => { radio.checked = radio.value === known.side; });
+      fillGroupChoices(known.group);
     }
     $('add-guest-save').textContent = known ? 'Save changes' : 'Add to the list';
   }
@@ -1882,6 +1946,7 @@
     const form = $('add-guest-form');
     const name = capitalizeLowercaseName(form.elements.name.value.replace(/\s+/g, ' ').trim());
     const side = form.elements.side.value;
+    const group = form.elements.group.value;
     const phoneText = form.elements.phone.value.trim();
     const emailText = form.elements.email.value.trim();
     const phone = normalPhone(phoneText);
@@ -1902,7 +1967,7 @@
     try {
       if (state.editing) {
         const editing = state.editing;
-        const reply = await call('editGuest', {guest: {name: editing, newName: nameKey(name) === nameKey(editing) ? '' : name, side, phone, email}});
+        const reply = await call('editGuest', {guest: {name: editing, newName: nameKey(name) === nameKey(editing) ? '' : name, side, group, phone, email}});
         $('add-guest-dialog').close();
         toast(`Saved ${linkTitle(reply.guest.name)}`);
         state.guestToOpenAfterLoad = `list:${nameKey(reply.guest.name)}`;
@@ -1910,7 +1975,7 @@
         openGuestWaitingForLoad();
         return;
       }
-      const reply = await call('importGuests', {guests: [{name, side, phone, email}]});
+      const reply = await call('importGuests', {guests: [{name, side, group, phone, email}]});
       $('add-guest-dialog').close();
       if (replyToMove) await moveReplyTo(replyToMove, name);
       else toast(reply.added ? `${name} is on your list` : reply.updated ? `Saved the changes for ${name}` : `${name} was already up to date`);
@@ -3194,6 +3259,8 @@
 
   function setSide(side) {
     state.side = side;
+    state.group = 'all';
+    state.selected = new Set();
     remember('side', side);
     render();
   }
@@ -3358,6 +3425,9 @@
     $('add-guest-form').addEventListener('submit', saveAddGuest);
     $('add-guest-form').elements.name.addEventListener('input', noteKnownGuest);
     $('add-guest-form').addEventListener('input', event => { if (event.target.name !== 'name') $('add-guest-error').hidden = true; });
+    $('add-guest-form').addEventListener('change', event => {
+      if (event.target.name === 'side') fillGroupChoices($('add-guest-form').elements.group.value);
+    });
     $('add-guest-close').addEventListener('click', () => $('add-guest-dialog').close());
     $('add-guest-dialog').addEventListener('click', event => { if (event.target === $('add-guest-dialog')) $('add-guest-dialog').close(); });
     $('add-guest-dialog').addEventListener('close', () => { state.editing = ''; state.matchAfterAdd = ''; });

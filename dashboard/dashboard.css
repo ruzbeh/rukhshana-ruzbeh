@@ -1246,3 +1246,7 @@ body.is-selecting .toast { bottom: calc(var(--tabs-height) + 84px + env(safe-are
 .match-radio { flex: none; width: 20px; height: 20px; border: 2px solid var(--line-strong, #cbbfa9); border-radius: 50%; }
 .match-pick.is-picked .match-radio { border: 6px solid var(--gold); }
 .match-foot { display: grid; gap: 10px; }
+
+.groups { display: flex; flex-wrap: wrap; gap: 6px; }
+.field select, .group-picker { min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
+.group-picker { min-height: 44px; border-radius: 999px; }

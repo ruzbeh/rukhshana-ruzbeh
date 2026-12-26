@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap">
-  <link rel="stylesheet" href="dashboard.css?v=12">
+  <link rel="stylesheet" href="dashboard.css?v=13">
 </head>
 <body>
   <div class="demo-banner" id="demo-banner" hidden>Sample data · not your guests</div>
@@ -260,6 +260,10 @@
         <label class="choice"><input type="radio" name="side" value="ruzbeh"><span><i class="dot dot--ruzbeh"></i>Ruzbeh</span></label>
         <label class="choice"><input type="radio" name="side" value="rukhshana"><span><i class="dot dot--rukhshana"></i>Rukhshana</span></label>
       </fieldset>
+      <label class="field" id="add-guest-group" hidden>
+        <span>Family group</span>
+        <select name="group"></select>
+      </label>
       <label class="field">
         <span>WhatsApp number</span>
         <input name="phone" type="tel" inputmode="tel" autocomplete="off" maxlength="40" placeholder="98200 00001">
@@ -295,6 +299,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="xlsx.js?v=2"></script>
-  <script src="dashboard.js?v=19"></script>
+  <script src="dashboard.js?v=20"></script>
 </body>
 </html>
