@@ -115,6 +115,18 @@
   const family = (params.get('family') || params.get('side') || '').trim().toLowerCase();
   const host = family === 'ruzbeh' || family === 'groom' ? 'ruzbeh'
     : family === 'rukhshana' || family === 'bride' ? 'rukhshana' : null;
+  const noFlowers = document.createElement('p');
+  noFlowers.className = 'print-no-flowers';
+  noFlowers.textContent = 'No flowers please';
+  document.querySelector('.print-rsvp-nudge').after(noFlowers);
+  const rsvpNoFlowers = () => {
+    const line = document.createElement('p');
+    line.className = 'rs-no-flowers';
+    line.textContent = noFlowers.textContent;
+    return line;
+  };
+  document.querySelector('.rs-step[data-step="3"]').append(rsvpNoFlowers());
+  document.getElementById('rsvp-done-text').after(rsvpNoFlowers());
   // Ruzbeh's links use his family's invitation; bride and unassigned links retain the original.
   if (host === 'ruzbeh') {
     const sealedNames = document.querySelector('.sealed-names');
@@ -166,18 +178,6 @@
       'Aban & Soli Irani', 'Zenia Irani', 'Hanoz Daruwala & Monaz Khambatta',
       'Farida & Pervez', 'Pericher & Viraf', 'Mahiyar, Rohinton & Maharukh'
     ]);
-    const noFlowers = document.createElement('p');
-    noFlowers.className = 'print-no-flowers';
-    noFlowers.textContent = 'No flowers please';
-    document.querySelector('.print-rsvp-nudge').after(noFlowers);
-    const rsvpNoFlowers = () => {
-      const line = document.createElement('p');
-      line.className = 'rs-no-flowers';
-      line.textContent = noFlowers.textContent;
-      return line;
-    };
-    document.querySelector('.rs-step[data-step="3"]').append(rsvpNoFlowers());
-    document.getElementById('rsvp-done-text').after(rsvpNoFlowers());
     const groomFamilies = document.querySelector('.print-families');
     groomFamilies.classList.add('print-families--groom');
     const groomFrame = groomFamilies.querySelector('.print-frame');
@@ -1891,6 +1891,42 @@
   });
   form.addEventListener('input', () => { $('rsvp-error').hidden = true; });
   form.addEventListener('change', () => { $('rsvp-error').hidden = true; });
+
+  function nextReplyAction() {
+    if (flowStep === 3) return [$('rsvp-submit'), 'One tap left: send your reply'];
+    if (flowStep > 0) return [$('rs-next'), 'Tap Next to finish your reply'];
+    if (!cleanName($('rsvp-name').value)) return [$('rsvp-name'), 'Add your name to RSVP'];
+    if (!form.querySelector('input[name="attending"]:checked')) return [form.querySelector('.p-choices'), 'Will you be there? Tap one'];
+    return [$('rs-next'), 'Tap Next to finish your reply'];
+  }
+  function nudgeReply() {
+    if (!$('rsvp-done').hidden) return;
+    const [target, message] = nextReplyAction();
+    $('rsvp-error').textContent = message;
+    $('rsvp-error').hidden = false;
+    navigator.vibrate?.(35);
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shift = x => still ? 'none' : `translateX(${x}px)`;
+    target.animate([0, -12, 10, -7, 4, 0].map((x, i) => ({transform: shift(x), boxShadow: i > 0 && i < 5 ? '0 0 0 3px rgba(165,42,64,.45)' : '0 0 0 0 rgba(165,42,64,0)'})), {duration: 650, easing: 'ease-out'});
+  }
+  const scrollsWithin = node => {
+    for (; node && node !== book; node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(node).overflowY)) return true;
+    }
+    return false;
+  };
+  let lastPageSwipe = null;
+  book.addEventListener('touchstart', event => {
+    const touch = event.touches[0];
+    lastPageSwipe = currentPage === pageCount && event.touches.length === 1 && !scrollsWithin(event.target) ? {x: touch.clientX, y: touch.clientY} : null;
+  }, {passive: true});
+  book.addEventListener('touchend', event => {
+    if (!lastPageSwipe) return;
+    const dx = event.changedTouches[0].clientX - lastPageSwipe.x;
+    const dy = event.changedTouches[0].clientY - lastPageSwipe.y;
+    lastPageSwipe = null;
+    if ((Math.abs(dx) > Math.abs(dy) ? dx : dy) < -48) nudgeReply();
+  }, {passive: true});
 
   function composeReply(reply) {
     const lines = [`RSVP for ${COUPLE}`, `${reply.name}: ${reply.attending ? 'Joyfully attending' : 'Unable to attend'}`];
