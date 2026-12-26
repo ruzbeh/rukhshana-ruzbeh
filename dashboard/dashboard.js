@@ -123,8 +123,48 @@
     } catch (error) { return null; }
   }
 
+  const PAGE_SLUGS = {overview: 'home', guests: 'guests', send: 'invite', live: 'analytics', gifts: 'gifts'};
+
+  // A shared page link names only the page, side and group. It never carries the key, so it still asks for the password.
+  function openPageFromAddress() {
+    const [page, side, group] = location.hash.slice(1).split('/').map(part => part.toLowerCase());
+    const view = Object.keys(PAGE_SLUGS).find(name => PAGE_SLUGS[name] === page);
+    if (!view) return false;
+    const linkedSide = SENDERS.includes(side) ? side : 'all';
+    const linkedGroup = linkedSide === 'all' ? undefined : [...GROUPS[linkedSide], NO_GROUP].find(name => name.toLowerCase() === group);
+    Object.assign(state, {view, side: linkedSide, group: 'all', sendScope: ''});
+    if (view === 'guests' && linkedGroup) state.group = linkedGroup;
+    if (view === 'send') {
+      state.sendScope = linkedGroup ? scopeOf(linkedSide, linkedGroup === NO_GROUP ? '' : linkedGroup) : 'all';
+      if (linkedGroup) state.side = 'all';
+    }
+    return true;
+  }
+
+  function pageLink() {
+    const scope = state.view === 'send' ? sendScope() : '';
+    const [side, group] = scope ? scope.split('|') : [state.side, state.view === 'guests' && state.group !== 'all' ? state.group : ''];
+    const parts = [PAGE_SLUGS[state.view], side === 'all' ? '' : side, scope ? group || NO_GROUP : group];
+    return parts.filter(Boolean).join('/').toLowerCase();
+  }
+
+  async function shareLink(url) {
+    if (ON_PHONE && navigator.share) {
+      navigator.share({url}).catch(() => {});
+      return;
+    }
+    toast(await copyText(url) ? 'Link copied' : 'Couldn’t copy on this device');
+  }
+
+  function shareRow() {
+    return h('div', {class: 'account-row'},
+      h('button', {class: 'link-button', type: 'button', onclick: () => shareLink(`${location.origin}${location.pathname}#${pageLink()}`)}, 'Share a link to this page'),
+      state.view === 'overview' ? [h('span', {'aria-hidden': 'true', text: '·'}),
+        h('button', {class: 'link-button', type: 'button', onclick: () => shareLink(`${location.origin}/`)}, 'Share the wedding card')] : null);
+  }
+
   function takeLinkFromAddress() {
-    if (!location.hash) return false;
+    if (!location.hash || openPageFromAddress()) return false;
     const fragment = new URLSearchParams(location.hash.slice(1));
     const linkKey = (fragment.get('k') || '').trim();
     const isNewKey = Boolean(linkKey) && linkKey !== stored('key');
@@ -617,9 +657,8 @@
     document.querySelectorAll('.sides button').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.side === state.side));
     });
-    const tabOfView = state.view === 'live' ? 'overview' : state.view;
     document.querySelectorAll('.tabs button').forEach(button => {
-      if (button.dataset.view === tabOfView) button.setAttribute('aria-current', 'page');
+      if (button.dataset.view === state.view) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
     showBadge('badge-send', state.data ? invitations().filter(item => !invitedAt(item)).length : 0);
@@ -644,7 +683,9 @@
     if (state.view !== lastRenderedView) view.classList.add('is-entering');
     lastRenderedView = state.view;
     $('masthead-hero').replaceChildren(...(state.view === 'overview' ? [heroRing()] : []).filter(Boolean));
+    view.append(shareRow());
     $('main').replaceChildren(view);
+    history.replaceState(null, '', `${location.pathname}${location.search}#${pageLink()}`);
     fillGuestSheet();
   }
 
@@ -2223,7 +2264,7 @@
             h('span', {class: 'when', text: `${visitWhat(group)} · ${ago(group[0].at)}`})),
           group.some(isFresh) ? h('span', {class: 'chip chip--alert', text: 'New'}) : null)))) :
         h('p', {class: 'fine', text: 'Opens and replies show up here within half a minute of happening.'}),
-      h('button', {class: 'link-button', type: 'button', onclick: () => { state.liveQuery = ''; go('live'); }}, 'See all activity', icon('chevron')));
+      h('button', {class: 'link-button', type: 'button', onclick: () => { state.liveQuery = ''; go('live'); }}, 'See analytics', icon('chevron')));
   }
 
   let liveList = null;
@@ -2442,9 +2483,8 @@
       }
     }, LIVE_FILTERS[name].label, h('b', {text: numberFormat.format(all.filter(LIVE_FILTERS[name].test).length)}))));
     const view = h('div', {class: 'view'},
-      h('button', {class: 'link-button back-link', type: 'button', onclick: () => go('overview')}, icon('back'), 'Home'),
       h('div', {class: 'view-head'},
-        h('h2', {class: 'view-title', text: 'Activity'}),
+        h('h2', {class: 'view-title', text: 'Analytics'}),
         h('p', {class: 'view-text', text: 'Every visit and every reply, newest first. Tap a name to see that guest. Updates itself every 30 seconds.'})),
       onCardNow,
       statTiles(),
@@ -3551,6 +3591,7 @@
       state.guestFilter = 'all';
       go(button.dataset.view);
     }));
+    window.addEventListener('hashchange', () => { if (openPageFromAddress() && state.data) render(); });
     $('refresh').addEventListener('click', () => load());
     $('export').addEventListener('click', openExport);
     $('export-close').addEventListener('click', () => $('export-dialog').close());
