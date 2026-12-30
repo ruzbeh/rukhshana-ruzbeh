@@ -26,7 +26,7 @@
   };
   const greetingName = invitation => capitalizeLowercaseName(invitation.name.replace(/^the\s+/i, '').replace(/\s*\([^()]*\)$/, ''));
   const STORE = 'wedding-dashboard:';
-  const GROUPS = {ruzbeh: ['Dad', 'Mom', 'Zenia', 'Ruzbeh', 'Common', 'Demo'], rukhshana: ['Dad', 'Mom', 'Xerxes', 'Rukhshana', 'Common', 'Demo']};
+  const GROUPS = {ruzbeh: ['Dad', 'Mom', 'Zenia', 'Ruzbeh', 'Common', 'Demo'], rukhshana: ['Dad', 'Mom', 'Xerxes', 'Rukhshana', 'Jamshed', 'Meherzin', 'Common', 'Demo']};
   const NO_GROUP = 'none';
   const LIVE_EVERY_MS = 30 * 1000;
   const SIDE_LABELS = {all: 'Everyone', ruzbeh: 'Ruzbeh’s side', rukhshana: 'Rukhshana’s side', unassigned: 'No side set'};
@@ -2777,12 +2777,15 @@
     return '';
   }
 
+  const SIGN_OFF_BY_GROUP = {Jamshed: 'Jamshed & Meherzin', Meherzin: 'Meherzin & Jamshed'};
+  const inviteSignOff = invitation => SIGN_OFF_BY_GROUP[phoneGroup() || invitation.group] || 'Naazlina and Zarir';
+
   function inviteText(invitation) {
     return [
       'We are delighted to invite you to celebrate the wedding of Rukhshana and Ruzbeh. \u{1F339}',
       'The wedding invite is attached with all the details.',
       'Your blessings and presence at the wedding will make this occasion truly special for us. \u{1F377}',
-      'Love,\nNaazlina and Zarir \u{1F642}',
+      `Love,\n${inviteSignOff(invitation)} \u{1F642}`,
       invitation.link
     ].join('\n\n');
   }
