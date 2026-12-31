@@ -495,6 +495,7 @@
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     edit: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/>',
     trash: '<path d="M5 7.5h14M10 7.5V5.5h4v2M7 7.5l1 11.5h8l1-11.5"/>',
+    rings: '<circle cx="8.7" cy="12" r="5.2"/><circle cx="15.3" cy="12" r="5.2"/>',
     sparkle: '<path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/><path d="M18.5 15.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3z"/>'
   };
 
@@ -756,13 +757,27 @@
         document.querySelector('.search input')?.focus();
       }),
       action('chat', 'Share the card', () => shareLink(`${location.origin}/`)),
-      action('chart', 'Analytics', () => go('live')));
+      action('chart', 'Analytics', () => go('live')),
+      honeymoonLink());
+  }
+
+  function honeymoonStartedHere() {
+    try { return Boolean(JSON.parse(localStorage.getItem('little-escape:current')).session); } catch (error) { return false; }
+  }
+
+  function honeymoonLink() {
+    return h('a', {class: 'quick quick--wide', href: '../honeymoon/'},
+      icon('rings'),
+      h('span', {class: 'quick-words'},
+        h('span', {text: 'Honeymoon planner'}),
+        h('small', {text: honeymoonStartedHere() ? 'Carry on where you left off.' : 'One of you begins, then sends the other the private link.'})),
+      icon('chevron'));
   }
 
   function renderOverview() {
     const list = invitations();
     if (!list.length && !replies().length && !openedElsewhere().length) {
-      return h('div', {class: 'view'}, passwordCard(), noGuestsYet(), accountRow());
+      return h('div', {class: 'view'}, passwordCard(), noGuestsYet(), honeymoonLink(), accountRow());
     }
     return h('div', {class: 'view'},
       passwordCard(),
