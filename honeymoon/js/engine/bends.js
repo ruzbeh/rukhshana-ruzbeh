@@ -1,10 +1,10 @@
-import {questionById} from '../data/questions.js?v=4';
-import {PEOPLE_IDS} from '../data/scales.js?v=4';
-import {COUNTRIES} from '../data/destinations.js?v=4';
-import {buildProfile} from './profile.js?v=4';
-import {rankRoutes, countryLean} from './matching.js?v=4';
-import {stopNames} from './explain.js?v=4';
-import {listOf, lowerFirst, nightsText, rupees} from './format.js?v=4';
+import {questionById} from '../data/questions.js?v=5';
+import {PEOPLE_IDS} from '../data/scales.js?v=5';
+import {COUNTRIES} from '../data/destinations.js?v=5';
+import {buildProfile} from './profile.js?v=5';
+import {rankRoutes, countryLean} from './matching.js?v=5';
+import {stopNames} from './explain.js?v=5';
+import {listOf, lowerFirst, nightsText, rupees} from './format.js?v=5';
 
 const BUDGETS = questionById('budget').options.filter(option => option.limit);
 const budgetStep = answers => BUDGETS.findIndex(option => option.id === answers.budget);
@@ -65,7 +65,7 @@ export function bendOutcome(bend, {answers, followUps}, ranked) {
 
 export function bendText({match, sameRoute, sameCountry, close}, {nights, total} = {nights: match.plan.nightsAway, total: match.cost.total}) {
   const places = listOf(stopNames(match.plan));
-  if (sameRoute) return [`Still ${places}.`, close ? 'The other country comes close, though.' : ''];
+  if (sameRoute) return [`Still ${places}.`, close ? 'Another country comes close, though.' : ''];
   const facts = `${nightsText(nights)}, about ${rupees(total)} for two.`;
   const title = sameCountry ? `Then ${places} would come first.` : `Then it’s ${COUNTRIES[match.plan.country].name}: ${places}.`;
   return [title, close ? `${facts} It’s close, so either would suit you.` : facts];

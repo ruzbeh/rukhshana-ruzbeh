@@ -1,6 +1,6 @@
-import {ROUTES} from '../data/routes.js?v=4';
-import {EXPERIENCES, STAY_QUALITIES, SETTINGS} from '../data/scales.js?v=4';
-import {planRoute, costOf, effortOf, restShareFor, nightLimits, weatherAt, crowdAt, countryOf, STAY_LEVELS} from './planner.js?v=4';
+import {ROUTES} from '../data/routes.js?v=5';
+import {EXPERIENCES, STAY_QUALITIES, SETTINGS} from '../data/scales.js?v=5';
+import {planRoute, costOf, effortOf, restShareFor, nightLimits, weatherAt, crowdAt, STAY_LEVELS} from './planner.js?v=5';
 
 /*
  * How a route is judged, in order:
@@ -357,7 +357,7 @@ export function bestVersion(route, profiles, fixed = {}) {
 
 export const rankRoutes = (profiles, fixedByRoute = {}) => ROUTES.map(route => bestVersion(route, profiles, fixedByRoute[route.id])).sort(compareMatches);
 
-// The five to show. If one country fills all five, the other's best route takes the last place, provided it breaks no more essentials.
+// The five to show. If one country fills all five, the best route from any other country takes the last place, provided it breaks no more essentials.
 export function topFive(ranked) {
   const five = ranked.slice(0, 5);
   const countries = new Set(five.map(match => match.plan.country));
@@ -367,9 +367,8 @@ export function topFive(ranked) {
 }
 
 export function countryLean(ranked) {
-  const bestOf = country => ranked.find(match => countryOf(match.plan.route) === country);
-  const [japan, vietnam] = [bestOf('japan'), bestOf('vietnam')];
-  const [first, second] = compareMatches(japan, vietnam) <= 0 ? [japan, vietnam] : [vietnam, japan];
+  const [first] = ranked;
+  const second = ranked.find(match => match.plan.country !== first.plan.country);
   const gap = first.score - second.score;
   const quiet = first.people.filter(person => !hasSaidEnough(person)).map(({person}) => person);
   if (quiet.length) return {lead: first, other: second, gap, verdict: 'early', quiet};

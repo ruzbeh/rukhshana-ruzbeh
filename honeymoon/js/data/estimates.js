@@ -1,3 +1,5 @@
+import {MORE_COUNTRIES} from './countries/index.js?v=5';
+
 /*
  * Every price, rate and seasonal assumption in one place. These are planning estimates, not quotes.
  * To refresh: change the numbers here, move `reviewedOn`, and run the tests.
@@ -54,3 +56,13 @@ export const CHECK_BEFORE_BOOKING = [
   {label: 'Japan visa for Indian passports', url: 'https://www.in.emb-japan.go.jp/'},
   {label: 'Vietnam e-visa', url: 'https://evisa.gov.vn/'}
 ];
+
+MORE_COUNTRIES.forEach(({country, visaPerPerson, temperatureShift, flights, windowNotes = {}, sources, entry, check}) => {
+  ESTIMATES.visaPerPerson[country.id] = visaPerPerson;
+  ESTIMATES.temperatureShift[country.id] = temperatureShift;
+  Object.assign(FLIGHTS, flights);
+  Object.entries(windowNotes).forEach(([window, note]) => { WINDOWS[window].note[country.id] = note; });
+  SOURCES.push(...sources);
+  ENTRY[country.id] = entry;
+  CHECK_BEFORE_BOOKING.push(check);
+});

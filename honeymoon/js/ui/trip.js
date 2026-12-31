@@ -1,17 +1,17 @@
-import {el, svg, button, busy, toast, problemText} from './dom.js?v=4';
-import {setTimeOfDay} from './questionnaire.js?v=4';
-import {readTogether, moreQuestionsBox} from './results.js?v=4';
-import {copyText, openWhatsApp} from './share.js?v=4';
-import {PEOPLE, partnerOf, coupleNames} from '../data/scales.js?v=4';
-import {COUNTRIES} from '../data/destinations.js?v=4';
-import {WINDOWS} from '../data/estimates.js?v=4';
-import {PHOTO_FOLDER, photoFor, photosOf} from '../data/photos.js?v=4';
-import {STAY_LEVELS, COST_LABELS, weatherAt, stayPerNight} from '../engine/planner.js?v=4';
-import {tastesOf, suggestedTrip, restoredTrip, sameTrip, tripPlan, tripCost, tripDays, tripStops, dayPrices, tripAsText, withNights, withLevel, withPick, withLeave, windowOf, FIRST_LEAVE_DAY, LAST_LEAVE_DAY} from '../engine/package.js?v=4';
-import {BENDS, bendOutcome, bendText} from '../engine/bends.js?v=4';
-import {essentials, combinedProfile} from '../engine/insights.js?v=4';
-import {reasonsFor, unmetEssentials, stopNames, placeLine} from '../engine/explain.js?v=4';
-import {rupees, rupeesInFull, rupeeRange, sentenceCase, lowerFirst, nightsText, hoursText, dateText, spanText, shortDateText, inOurVoice} from '../engine/format.js?v=4';
+import {el, svg, button, busy, toast, problemText} from './dom.js?v=5';
+import {setTimeOfDay} from './questionnaire.js?v=5';
+import {readTogether, moreQuestionsBox} from './results.js?v=5';
+import {copyText, openWhatsApp} from './share.js?v=5';
+import {PEOPLE, partnerOf, coupleNames} from '../data/scales.js?v=5';
+import {COUNTRIES} from '../data/destinations.js?v=5';
+import {WINDOWS} from '../data/estimates.js?v=5';
+import {PHOTO_FOLDER, photoFor, photosOf} from '../data/photos.js?v=5';
+import {STAY_LEVELS, COST_LABELS, weatherAt, stayPerNight} from '../engine/planner.js?v=5';
+import {tastesOf, suggestedTrip, restoredTrip, sameTrip, tripPlan, tripCost, tripDays, tripStops, dayPrices, tripAsText, datedNotes, withNights, withLevel, withPick, withLeave, windowOf, FIRST_LEAVE_DAY, LAST_LEAVE_DAY} from '../engine/package.js?v=5';
+import {BENDS, bendOutcome, bendText} from '../engine/bends.js?v=5';
+import {essentials, combinedProfile} from '../engine/insights.js?v=5';
+import {reasonsFor, unmetEssentials, stopNames, placeLine} from '../engine/explain.js?v=5';
+import {rupees, rupeesInFull, rupeeRange, sentenceCase, lowerFirst, nightsText, hoursText, dateText, spanText, shortDateText, inOurVoice} from '../engine/format.js?v=5';
 
 const LEG_ICONS = {
   flight: 'M21 3 3 10.5l7 2.5 2.5 7L21 3Z',
@@ -100,13 +100,14 @@ function routePart({plan, trip, stops, days}, nextLeave) {
   const shift = (step, label) => el('button', {...tap('leave', {step}), class: 'chip', 'aria-disabled': String(nextLeave(trip.leave, step) === null)}, label);
   return part('route', 'Where we go', null, el('ol', {class: 'legs'},
     end('Mumbai', `We leave on ${dateText(days[0].date)}`, el('div', {class: 'chips', role: 'group', 'aria-label': 'Change the day we leave'}, shift(-1, 'A day earlier'), shift(1, 'A day later'))),
-    move('flight', `${plan.flight.out}${plan.flight.nights ? ' We land the next day.' : ''} Then ${lowerFirst(arrive.how)}, ${hoursText(arrive.hours)}.`),
+    move('flight', `${plan.flight.out}${['', ' We land the next day.', ' We land two days later.'][plan.flight.nights]} Then ${lowerFirst(arrive.how)}, ${hoursText(arrive.hours)}.`),
     stops.flatMap((stop, index) => [
       stay(stop),
       index < between.length ? move(between[index].kind, `${dateText(stop.to)}. ${between[index].how}, ${hoursText(between[index].hours)}.`) : null
     ]),
     move('flight', `${depart.how.replace(/, then home$/, '')}. ${plan.flight.back}`),
-    end('Mumbai', `Home on ${dateText(days.at(-1).date)}`)));
+    end('Mumbai', `Home on ${dateText(days.at(-1).date)}`)),
+    datedNotes(plan.country, trip.leave, plan.nightsAway).map(note => el('p', {class: 'trip-note'}, note)));
 }
 
 function askedPart({match}, profiles) {
@@ -302,7 +303,7 @@ export function tripScreen({store, go, topBar}) {
     match === best ? 'Our best fit' : null,
     saidYes(idOf(match)).length === 2 ? 'You’ve both said yes' : saidYes(idOf(match)).includes(partner) ? `${PEOPLE[partner].name} said yes` : saidYes(idOf(match)).length ? 'You said yes' : null
   ].filter(Boolean).join(' · ');
-  const others = () => [...new Set([best, ...ranked.filter(match => saidYes(idOf(match)).length), lean.other, ...five])].filter(match => idOf(match) !== routeId).slice(0, 6);
+  const others = () => [...new Map([best, ...ranked.filter(match => saidYes(idOf(match)).length), lean.other, ...five].map(match => [idOf(match), match])).values()].filter(match => idOf(match) !== routeId).slice(0, 6);
 
   const drawTop = model => el('div', {class: 'trip-region'}, heroPart(model, headline(model)));
   const drawMiddle = model => el('div', {class: 'trip-region'},

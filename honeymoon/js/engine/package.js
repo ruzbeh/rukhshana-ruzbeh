@@ -1,9 +1,9 @@
-import {DESTINATIONS} from '../data/destinations.js?v=4';
-import {ROUTES} from '../data/routes.js?v=4';
-import {WINDOWS} from '../data/estimates.js?v=4';
-import {STAY_LEVELS, planRoute, costOf, dayByDay, nightLimits} from './planner.js?v=4';
-import {placeLine} from './explain.js?v=4';
-import {rupees, rupeeRange, sentenceCase, nightsText, dateText, spanText, shortDateText, inOurVoice} from './format.js?v=4';
+import {DESTINATIONS} from '../data/destinations.js?v=5';
+import {ROUTES} from '../data/routes.js?v=5';
+import {WINDOWS} from '../data/estimates.js?v=5';
+import {STAY_LEVELS, planRoute, costOf, dayByDay, nightLimits} from './planner.js?v=5';
+import {placeLine} from './explain.js?v=5';
+import {rupees, rupeeRange, sentenceCase, nightsText, dateText, spanText, shortDateText, inOurVoice} from './format.js?v=5';
 
 const TRIP_YEAR = 2027;
 const MARCH = 2;
@@ -20,6 +20,10 @@ export const leaveDays = window => {
 };
 export const FIRST_LEAVE_DAY = Math.min(...Object.keys(WINDOWS).map(id => leaveDays(id).first));
 export const LAST_LEAVE_DAY = Math.max(...Object.keys(WINDOWS).map(id => leaveDays(id).last));
+// Every dated note for the country that falls between the day you leave and the day you're home.
+export const datedNotes = (country, leave, nightsAway) => Object.keys(WINDOWS)
+  .filter(id => leaveDays(id).first <= leave + nightsAway && leaveDays(id).last >= leave)
+  .map(id => WINDOWS[id].note[country]).filter(Boolean);
 export const windowOf = day => Object.keys(WINDOWS).find(id => day >= leaveDays(id).first && day <= leaveDays(id).last) || null;
 export const dateOf = (trip, daysIn) => new Date(Date.UTC(TRIP_YEAR, MARCH, trip.leave + daysIn));
 

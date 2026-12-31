@@ -1,8 +1,8 @@
-import {EXPERIENCES, PEOPLE} from '../data/scales.js?v=4';
-import {WINDOWS} from '../data/estimates.js?v=4';
-import {sharedInterests, experienceStrength, stayStrength, personBand, hasSaidEnough, COMPONENT_LABELS} from './matching.js?v=4';
-import {weatherAt, COST_LABELS, STAY_LEVELS} from './planner.js?v=4';
-import {listOf, sentenceCase, rupeeRange, nightsText, hoursText, lowerFirst} from './format.js?v=4';
+import {EXPERIENCES, PEOPLE} from '../data/scales.js?v=5';
+import {WINDOWS} from '../data/estimates.js?v=5';
+import {sharedInterests, experienceStrength, stayStrength, personBand, hasSaidEnough, COMPONENT_LABELS} from './matching.js?v=5';
+import {weatherAt, COST_LABELS, STAY_LEVELS} from './planner.js?v=5';
+import {listOf, sentenceCase, rupeeRange, nightsText, hoursText, lowerFirst} from './format.js?v=5';
 
 export const stopNames = plan => plan.stops.map(({place}) => place.name).filter((name, index, all) => all.indexOf(name) === index);
 export const placeLine = plan => plan.stops.map(({place}) => place.name).join(' · ');
@@ -86,7 +86,9 @@ export function weatherText(plan) {
 export const mainExperiences = days => days.filter(day => day.kind === 'full').slice(0, 6).map(({title, place}) => ({title, place}));
 
 export const travelText = plan => {
-  const longest = plan.journeys.between.reduce((most, leg) => leg.hours > most.hours ? leg : most, plan.journeys.between[0]);
+  const {between} = plan.journeys;
+  if (!between.length) return `${plan.flight.out} ${plan.flight.back} One place, so no journeys in between.`;
+  const longest = between.reduce((most, leg) => leg.hours > most.hours ? leg : most);
   return `${plan.flight.out} ${plan.flight.back} Longest hop in between: ${lowerFirst(longest.how)}, ${hoursText(longest.hours)}.`;
 };
 

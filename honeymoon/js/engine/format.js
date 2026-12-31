@@ -22,7 +22,7 @@ export const sentenceCase = text => text ? text[0].toUpperCase() + text.slice(1)
 export const nightsText = count => `${count} ${count === 1 ? 'night' : 'nights'}`;
 export const hoursText = hours => hours < 1 ? `${Math.round(hours * 60)} minutes` : `about ${String(Math.round(hours * 2) / 2).replace('.5', '½')} ${hours < 1.25 ? 'hour' : 'hours'}`;
 // The planner's texts speak to the two of you. On the page you read together, the same lines are in your own voice.
-export const inOurVoice = text => text.replace(/\byour\b/g, 'our').replace(/\b(of|for|to|with|lets|let|near) you\b/g, '$1 us').replace(/\byou\b/g, 'we');
+export const inOurVoice = text => text.replace(/\bYour\b/g, 'Our').replace(/\bYou\b/g, 'We').replace(/\byour\b/g, 'our').replace(/\b(of|for|to|with|lets|let|near) you\b/g, '$1 us').replace(/\byou\b/g, 'we');
 export const lowerFirst = text => text ? text[0].toLowerCase() + text.slice(1) : '';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

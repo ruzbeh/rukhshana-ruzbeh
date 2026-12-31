@@ -1,7 +1,7 @@
-import {DESTINATIONS, COUNTRIES} from '../data/destinations.js?v=4';
-import {LEGS, ARRIVALS, DEPARTURES} from '../data/routes.js?v=4';
-import {ESTIMATES, FLIGHTS} from '../data/estimates.js?v=4';
-import {hoursText} from './format.js?v=4';
+import {DESTINATIONS, COUNTRIES} from '../data/destinations.js?v=5';
+import {LEGS, ARRIVALS, DEPARTURES} from '../data/routes.js?v=5';
+import {ESTIMATES, FLIGHTS} from '../data/estimates.js?v=5';
+import {hoursText} from './format.js?v=5';
 
 export const STAY_LEVELS = [
   {id: 'comfort', label: 'Comfortable'},
@@ -78,7 +78,7 @@ export function costOf(plan, {activities} = {}) {
   const daily = key => sum(stops.map(({place, nights}) => inRupees(place.daily[key] * nights)));
   const legs = inRupees(sum([journeys.arrive, ...journeys.between, journeys.depart].map(leg => leg.cost)));
   const visa = ESTIMATES.visaPerPerson[country];
-  const visaRupees = 2 * (visa.INR || visa.USD * ESTIMATES.rupeesPer.USD);
+  const visaRupees = 2 * (visa.INR ?? visa.USD * ESTIMATES.rupeesPer.USD);
   const parts = {
     flights: (flight.range[0] + flight.range[1]) / 2,
     stays,
@@ -145,6 +145,7 @@ export function dayByDay(plan, {freeShare = 0.25, tastes = {}, picks = null} = {
   const used = new Set();
   const add = day => days.push({number: days.length + 1, ...day});
   if (flight.nights) add({title: 'Leave Mumbai', stay: 'On the plane', travel: flight.out, level: 1, rest: 'Sleep on board if you can', kind: 'travel'});
+  for (let night = 1; night < flight.nights; night++) add({title: 'Still on the way', stay: 'On the plane', travel: 'A change of planes, and a second night in the air.', level: 1, rest: 'Sleep on board if you can', kind: 'travel'});
 
   stops.forEach(({place, nights, level = stayLevel}, index) => {
     const stay = `${place.name}, ${place.stays[level][0]}`;

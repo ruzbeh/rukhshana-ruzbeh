@@ -1,13 +1,15 @@
-import {el, icon, svg} from './dom.js?v=4';
-import {SCALES} from '../data/scales.js?v=4';
-import {optionsOf} from '../data/questions.js?v=4';
-import {toggleOption} from '../engine/answers.js?v=4';
+import {el, icon, svg} from './dom.js?v=5';
+import {SCALES} from '../data/scales.js?v=5';
+import {optionsOf} from '../data/questions.js?v=5';
+import {toggleOption} from '../engine/answers.js?v=5';
+import {sceneOf} from './scenes.js?v=5';
 
 const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five'];
 
 function choiceRow({type, name, option, checked, onChange}) {
   const input = el('input', {type, name, value: option.id, checked, class: 'choice-input', on: {change: () => onChange(option.id, input)}});
-  return el('label', {class: 'choice'}, input,
+  return el('label', {class: option.scene ? 'choice choice-pictured' : 'choice'}, input,
+    option.scene ? el('span', {class: 'choice-scene'}, sceneOf(option.scene)) : null,
     el('span', {class: 'choice-text'}, el('span', {class: 'choice-label'}, option.label), option.detail ? el('span', {class: 'choice-detail'}, option.detail) : null),
     el('span', {class: `choice-mark choice-mark-${type}`, 'aria-hidden': 'true'}, type === 'checkbox' ? icon('tick') : null));
 }
@@ -15,7 +17,8 @@ function choiceRow({type, name, option, checked, onChange}) {
 // Moves on by itself after a tap, but not after an arrow key, where the choice may still be changing.
 function singleInput({question, answers, onAnswer, onSettled}) {
   let tapped = false;
-  const holder = el('div', {class: 'choices', role: 'radiogroup', 'aria-labelledby': 'ask', on: {pointerdown: () => { tapped = true; }, keydown: () => { tapped = false; }}});
+  const pictured = optionsOf(question, answers).some(option => option.scene);
+  const holder = el('div', {class: pictured ? 'choices choices-pictured' : 'choices', role: 'radiogroup', 'aria-labelledby': 'ask', on: {pointerdown: () => { tapped = true; }, keydown: () => { tapped = false; }}});
   holder.append(...optionsOf(question, answers).map(option => choiceRow({
     type: 'radio', name: question.id, option, checked: answers[question.id] === option.id,
     onChange: id => {

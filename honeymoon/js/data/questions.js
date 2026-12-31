@@ -1,4 +1,4 @@
-import {EXPERIENCES, STAY_QUALITIES, SETTINGS} from './scales.js?v=4';
+import {EXPERIENCES, STAY_QUALITIES, SETTINGS} from './scales.js?v=5';
 
 const rowsFrom = (source, ids) => ids.map(id => ({id, label: source[id].label}));
 const has = (answers, id, ...options) => {
@@ -6,6 +6,11 @@ const has = (answers, id, ...options) => {
   return Array.isArray(value) ? options.some(option => value.includes(option)) : options.includes(value);
 };
 const rated = (answers, id, row, ...levels) => levels.includes((answers[id] || {})[row]);
+const NOTHING_SAID = /^((again|honestly|sorry|no)\s+)*(i\s+|i\s?[’']?m\s+|i\s+am\s+)?(really\s+|still\s+)?(do\s?n[o’']?t\s+know|dunno|idk|not\s+sure|unsure|no\s+idea|ca\s?n[’']?t\s+(say|think(\s+of\s+(anything|any|one))?)|nothing(\s+comes\s+to\s+mind)?|none|nil|no|nope|nah|not\s+really|not\s+yet|na|n\s?a)(\s+(yet|really|much|at\s+all|in\s+particular|thanks|sorry|tbh|honestly))*$/;
+export const saysSomething = words => {
+  const plain = String(words || '').toLowerCase().replace(/[^\p{L}\p{N}’'\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  return plain !== '' && !NOTHING_SAID.test(plain);
+};
 
 export const SECTIONS = [
   {id: 'feeling', label: 'The feeling'},
@@ -470,7 +475,7 @@ export const QUESTIONS = [
   },
   {
     id: 'mustTag', section: 'you', type: 'multi', max: 2, followUp: true,
-    showIf: answers => Boolean((answers.mustText || '').trim()),
+    showIf: answers => saysSomething(answers.mustText),
     ask: 'So it counts when we compare routes, what is that closest to?',
     hint: 'Pick up to two. We can’t read meaning from your words, so this is how they get weighed.',
     review: 'Closest to',

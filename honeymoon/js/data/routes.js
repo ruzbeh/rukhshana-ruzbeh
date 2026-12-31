@@ -1,3 +1,5 @@
+import {MORE_COUNTRIES} from './countries/index.js?v=5';
+
 /*
  * A route is an ordered list of stops. `nights` is [fewest, ideal, most].
  * `loose` is how easily the route can be improvised once you're there, 0 to 1.
@@ -118,3 +120,10 @@ export const DEPARTURES = {
   phuquoc: {how: 'Short flight to Ho Chi Minh City, then home', hours: 3.5, cost: 120, kind: 'flight'},
   nhatrang: {how: 'Short flight to Ho Chi Minh City, then home', hours: 3.5, cost: 105, kind: 'flight'}
 };
+
+MORE_COUNTRIES.forEach(({routes, legs, arrivals, departures}) => {
+  ROUTES.push(...routes);
+  Object.assign(LEGS, legs);
+  Object.assign(ARRIVALS, arrivals);
+  Object.assign(DEPARTURES, departures);
+});

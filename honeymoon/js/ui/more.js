@@ -1,8 +1,11 @@
-import {el, button, busy, problemText} from './dom.js?v=4';
-import {inputFor} from './inputs.js?v=4';
-import {skyline, setTimeOfDay} from './questionnaire.js?v=4';
-import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=4';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=4';
+import {el, button, busy, problemText} from './dom.js?v=5';
+import {inputFor} from './inputs.js?v=5';
+import {skyline, setTimeOfDay} from './questionnaire.js?v=5';
+import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=5';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=5';
+import {hasScene} from './scenes.js?v=5';
+
+const sceneNameFor = (kind, option) => hasScene(`${kind}.${option}`) ? `${kind}.${option}` : null;
 
 export function moreScreen({store, go, topBar}) {
   setTimeOfDay(1);
@@ -15,7 +18,7 @@ export function moreScreen({store, go, topBar}) {
     const question = round.questions[index];
     const last = index === round.questions.length - 1;
     const problem = el('p', {class: 'problem', role: 'alert'});
-    const asked = {id: String(index), type: 'single', options: isKnownFollowUp(question) ? FOLLOW_UPS[question.kind].options : [{id: 'unsure', label: 'I can’t say'}]};
+    const asked = {id: String(index), type: 'single', options: isKnownFollowUp(question) ? FOLLOW_UPS[question.kind].options.map(option => ({...option, scene: sceneNameFor(question.kind, option.id)})) : [{id: 'unsure', label: 'I can’t say'}]};
     const send = target => busy(target, async () => {
       try {
         await store.answerRound(round.id, given);

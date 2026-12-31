@@ -1,11 +1,11 @@
-import {openStore, isSessionId} from './session.js?v=4';
-import {el, icon, toast, busy, problemText} from './ui/dom.js?v=4';
-import {questionScreen, reviewScreen, firstOpenQuestion, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=4';
-import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=4';
-import {resultsScreen} from './ui/results.js?v=4';
-import {tripScreen} from './ui/trip.js?v=4';
-import {moreScreen} from './ui/more.js?v=4';
-import {PEOPLE, partnerOf} from './data/scales.js?v=4';
+import {openStore, isSessionId} from './session.js?v=5';
+import {el, icon, toast, busy, problemText} from './ui/dom.js?v=5';
+import {questionScreen, reviewScreen, firstOpenQuestion, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=5';
+import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=5';
+import {resultsScreen} from './ui/results.js?v=5';
+import {tripScreen} from './ui/trip.js?v=5';
+import {moreScreen} from './ui/more.js?v=5';
+import {PEOPLE, partnerOf} from './data/scales.js?v=5';
 
 const CHECK_PARTNER_EVERY_MS = 45000;
 const stage = document.getElementById('app');

@@ -1,18 +1,18 @@
-import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=4';
-import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=4';
-import {itinerary} from './itinerary.js?v=4';
-import {setTimeOfDay} from './questionnaire.js?v=4';
-import {copyText, openWhatsApp} from './share.js?v=4';
-import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=4';
-import {COUNTRIES} from '../data/destinations.js?v=4';
-import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=4';
-import {plainAnswers} from '../engine/answers.js?v=4';
-import {buildProfile} from '../engine/profile.js?v=4';
-import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=4';
-import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=4';
-import {questionsWorthAsking} from '../engine/discovery.js?v=4';
-import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=4';
-import {listOf, sentenceCase} from '../engine/format.js?v=4';
+import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=5';
+import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=5';
+import {itinerary} from './itinerary.js?v=5';
+import {setTimeOfDay} from './questionnaire.js?v=5';
+import {copyText, openWhatsApp} from './share.js?v=5';
+import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=5';
+import {COUNTRIES} from '../data/destinations.js?v=5';
+import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=5';
+import {plainAnswers} from '../engine/answers.js?v=5';
+import {buildProfile} from '../engine/profile.js?v=5';
+import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=5';
+import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=5';
+import {questionsWorthAsking} from '../engine/discovery.js?v=5';
+import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=5';
+import {listOf, sentenceCase} from '../engine/format.js?v=5';
 
 const MOST_ROUNDS = 3;
 
@@ -127,7 +127,7 @@ export function moreQuestionsBox({together, store, go}) {
   const partner = PEOPLE[partnerOf(store.person)].name;
   const holder = el('div', {class: 'more-questions no-print'});
   const {waiting, lean} = together;
-  const count = number => number === 1 ? 'One more question' : `${sentenceCase(['', 'one', 'two', 'three'][number])} more questions`;
+  const count = number => number === 1 ? 'One more question' : `${sentenceCase(['', 'one', 'two', 'three', 'four', 'five', 'six'][number])} more questions`;
   if (waiting) {
     holder.append(...(waiting.mine
       ? [el('h3', {}, `Waiting for ${partner}’s extra answers`), el('p', {}, 'Yours are in. The routes will update here once you’ve both answered.')]
@@ -141,7 +141,7 @@ export function moreQuestionsBox({together, store, go}) {
       if (lean.verdict === 'even') holder.append(el('p', {}, 'There’s nothing left to ask that would change the order. When two trips fit this evenly, either is a good choice.'));
       return;
     }
-    holder.append(el('h3', {}, `${count(questions.length)} could change this order`), el('p', {}, 'We tried every possible answer. These are the ones that make a difference. You’d both answer them separately.'),
+    holder.append(el('h3', {}, `${count(questions.length)} for you both`), el('p', {}, 'Quick picks, a few seconds each. You’d each answer on your own.'),
       button('Answer them', event => busy(event.currentTarget, async () => {
         try {
           await store.startRound(questions);
@@ -156,8 +156,8 @@ const FIRST_SHOWN = 4;
 const averageHigh = ({plan}) => plan.stops.reduce((sum, {place, nights}) => sum + place.climate.high * nights, 0) / plan.hotelNights;
 const FILTERS = [
   {id: 'all', label: 'All', keep: () => true},
-  {id: 'japan', label: 'Japan', keep: match => match.plan.country === 'japan'},
-  {id: 'vietnam', label: 'Vietnam', keep: match => match.plan.country === 'vietnam'},
+  {id: 'same', label: 'Same country', keep: (match, first) => match.plan.country === first.plan.country},
+  {id: 'elsewhere', label: 'Other countries', keep: (match, first) => match.plan.country !== first.plan.country},
   {id: 'slower', label: 'Slower', keep: (match, first) => match.effort < first.effort - 0.1},
   {id: 'warmer', label: 'Warmer', keep: (match, first) => averageHigh(match) > averageHigh(first) + 3},
   {id: 'cheaper', label: 'Costs less', keep: (match, first) => match.cost.total < first.cost.total * 0.92},

@@ -1,15 +1,15 @@
-import {tastesOf} from '../engine/package.js?v=4';
-import {el, button, icon, list, toast, fill} from './dom.js?v=4';
-import {meter} from './charts.js?v=4';
-import {copyText, openWhatsApp, printOnly} from './share.js?v=4';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=4';
-import {COUNTRIES} from '../data/destinations.js?v=4';
-import {WINDOWS, ENTRY} from '../data/estimates.js?v=4';
-import {coupleBand, bestVersion} from '../engine/matching.js?v=4';
-import {STAY_LEVELS, COST_LABELS, dayByDay, nightLimits, weatherAt} from '../engine/planner.js?v=4';
-import {placeLine, reasonsFor, compromisesFor, unmetEssentials, weatherText, mainExperiences, travelText, planAsText, personBands} from '../engine/explain.js?v=4';
-import {essentials} from '../engine/insights.js?v=4';
-import {nightsText, rupeeRange, sentenceCase} from '../engine/format.js?v=4';
+import {tastesOf, datedNotes, leaveDays} from '../engine/package.js?v=5';
+import {el, button, icon, list, toast, fill} from './dom.js?v=5';
+import {meter} from './charts.js?v=5';
+import {copyText, openWhatsApp, printOnly} from './share.js?v=5';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=5';
+import {COUNTRIES} from '../data/destinations.js?v=5';
+import {WINDOWS, ENTRY} from '../data/estimates.js?v=5';
+import {coupleBand, bestVersion} from '../engine/matching.js?v=5';
+import {STAY_LEVELS, COST_LABELS, dayByDay, nightLimits, weatherAt} from '../engine/planner.js?v=5';
+import {placeLine, reasonsFor, compromisesFor, unmetEssentials, weatherText, mainExperiences, travelText, planAsText, personBands} from '../engine/explain.js?v=5';
+import {essentials} from '../engine/insights.js?v=5';
+import {nightsText, rupeeRange, sentenceCase} from '../engine/format.js?v=5';
 
 const ESTIMATE_NOTE = 'Costs, weather and travel times are planning estimates. Check each one before you book.';
 
@@ -85,7 +85,7 @@ export function itinerary({match: suggested, rank, profiles, person, savedBy, to
     const nothingEssential = essentials(profiles).every(({musts, never}) => !musts.length && !never.length);
     const asText = () => planAsText(match, days);
     const changed = Object.keys(choice).length > 0;
-    const windowNote = WINDOWS[plan.window].note[plan.country];
+    const windowNotes = datedNotes(plan.country, leaveDays(plan.window).first, plan.nightsAway);
     return el('div', {class: 'route-details', id: `details-${plan.route.id}`},
       el('div', {class: 'route-columns'},
         el('section', {}, el('h4', {}, 'Why it fits'), reasons.length ? list(reasons, 'points') : el('p', {}, 'Nothing stands out for you both. It’s here because it misses little.')),
@@ -93,7 +93,7 @@ export function itinerary({match: suggested, rank, profiles, person, savedBy, to
       el('section', {}, el('h4', {}, 'Must-haves and firm limits'),
         missed.length ? list(missed, 'points points-missed') : el('p', {}, nothingEssential ? 'Neither of you has marked anything as essential.' : 'Every must-have is met, and it crosses no firm limits.')),
       el('section', {}, el('h4', {}, 'What you’d do'), list(mainExperiences(days).map(({place, title}) => `${title}, ${place}`), 'points')),
-      el('section', {}, el('h4', {}, 'March weather and travel'), stopTable(plan), el('p', {}, travelText(plan)), el('p', {}, ENTRY[plan.country]), windowNote ? el('p', {}, windowNote) : null),
+      el('section', {}, el('h4', {}, 'March weather and travel'), stopTable(plan), el('p', {}, travelText(plan)), el('p', {}, ENTRY[plan.country]), windowNotes.map(note => el('p', {}, note))),
       el('section', {class: 'adjusts no-print'}, el('h4', {}, 'Try it differently'),
         el('div', {class: 'adjust-row'},
           picker('nights', 'Nights away', plan.nightsAway, Array.from({length: most - fewest + 1}, (_, index) => [fewest + index, nightsText(fewest + index)])),
@@ -124,7 +124,7 @@ export function itinerary({match: suggested, rank, profiles, person, savedBy, to
           el('p', {class: 'route-name'}, plan.route.name)),
         el('button', {type: 'button', class: 'save-button no-print', 'aria-pressed': String(isSaved), 'aria-label': isSaved ? 'Take my yes back' : 'Say yes to this one', 'data-keep': 'save', on: {click: save}}, icon('save'))),
       savedText(saved, person) ? el('p', {class: 'route-saved'}, savedText(saved, person)) : null,
-      match.includedForBreadth || suggested.includedForBreadth ? el('p', {class: 'route-note'}, 'Shown so you can compare both countries. Others in the list below fit your answers more closely.') : null,
+      match.includedForBreadth || suggested.includedForBreadth ? el('p', {class: 'route-note'}, 'Shown so you can compare another country. Others in the list below fit your answers more closely.') : null,
       el('div', {class: 'meters'},
         personBands(match).map(({person: id, name, score, band}) => meter({label: name, score, word: band.label, tone: id})),
         meter({label: 'Together', score: coupleBand(match).id === 'early' ? null : match.score, word: coupleBand(match).label, tone: 'both'})),
