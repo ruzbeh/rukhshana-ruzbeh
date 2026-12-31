@@ -1,19 +1,18 @@
-import {el, svg, button, busy, toast, problemText} from './dom.js?v=3';
-import {setTimeOfDay} from './questionnaire.js?v=3';
-import {readTogether, moreQuestionsBox} from './results.js?v=3';
-import {copyText, openWhatsApp} from './share.js?v=3';
-import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=3';
-import {COUNTRIES} from '../data/destinations.js?v=3';
-import {WINDOWS} from '../data/estimates.js?v=3';
-import {PHOTO_FOLDER, photoFor, photosOf} from '../data/photos.js?v=3';
-import {STAY_LEVELS, COST_LABELS, weatherAt, stayPerNight} from '../engine/planner.js?v=3';
-import {tastesOf, suggestedTrip, restoredTrip, sameTrip, tripPlan, tripCost, tripDays, tripStops, dayPrices, tripAsText, withNights, withLevel, withPick, withLeave, windowOf, FIRST_LEAVE_DAY, LAST_LEAVE_DAY} from '../engine/package.js?v=3';
-import {BENDS, bendOutcome, bendText} from '../engine/bends.js?v=3';
-import {essentials, combinedProfile} from '../engine/insights.js?v=3';
-import {reasonsFor, unmetEssentials, stopNames, placeLine} from '../engine/explain.js?v=3';
-import {rupees, rupeesInFull, rupeeRange, sentenceCase, lowerFirst, nightsText, hoursText, dateText, spanText, shortDateText, inOurVoice} from '../engine/format.js?v=3';
+import {el, svg, button, busy, toast, problemText} from './dom.js?v=4';
+import {setTimeOfDay} from './questionnaire.js?v=4';
+import {readTogether, moreQuestionsBox} from './results.js?v=4';
+import {copyText, openWhatsApp} from './share.js?v=4';
+import {PEOPLE, partnerOf, coupleNames} from '../data/scales.js?v=4';
+import {COUNTRIES} from '../data/destinations.js?v=4';
+import {WINDOWS} from '../data/estimates.js?v=4';
+import {PHOTO_FOLDER, photoFor, photosOf} from '../data/photos.js?v=4';
+import {STAY_LEVELS, COST_LABELS, weatherAt, stayPerNight} from '../engine/planner.js?v=4';
+import {tastesOf, suggestedTrip, restoredTrip, sameTrip, tripPlan, tripCost, tripDays, tripStops, dayPrices, tripAsText, withNights, withLevel, withPick, withLeave, windowOf, FIRST_LEAVE_DAY, LAST_LEAVE_DAY} from '../engine/package.js?v=4';
+import {BENDS, bendOutcome, bendText} from '../engine/bends.js?v=4';
+import {essentials, combinedProfile} from '../engine/insights.js?v=4';
+import {reasonsFor, unmetEssentials, stopNames, placeLine} from '../engine/explain.js?v=4';
+import {rupees, rupeesInFull, rupeeRange, sentenceCase, lowerFirst, nightsText, hoursText, dateText, spanText, shortDateText, inOurVoice} from '../engine/format.js?v=4';
 
-const COUPLE = PEOPLE_IDS.map(id => PEOPLE[id].name).join(' & ');
 const LEG_ICONS = {
   flight: 'M21 3 3 10.5l7 2.5 2.5 7L21 3Z',
   train: 'M9 3h6a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM6 11h12M9 21l1.5-4M15 21l-1.5-4',
@@ -57,7 +56,7 @@ function heroPart({plan, stops}, {headline, notes = []}) {
   const tile = (figure, label) => el('div', {class: 'trip-tile'}, el('p', {class: 'trip-figure'}, figure), el('p', {}, label));
   return el('header', {class: 'trip-hero'},
     el('div', {class: 'trip-names'},
-      el('p', {}, COUPLE, el('br'), 'Our little escape'),
+      el('p', {}, coupleNames(), el('br'), 'Our little escape'),
       el('div', {class: 'trip-bird', role: 'img', 'aria-label': 'A bluebird in flight'}, el('img', {src: 'assets/art/bird-flight.webp', alt: '', width: 1056, height: 347}))),
     el('h1', {tabindex: -1}, headline),
     el('p', {class: 'trip-lede'}, `${orderLine(stopNames(plan))}. ${plan.route.name}.`),

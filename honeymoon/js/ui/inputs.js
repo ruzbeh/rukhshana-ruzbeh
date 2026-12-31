@@ -1,7 +1,7 @@
-import {el, icon, svg} from './dom.js?v=3';
-import {SCALES} from '../data/scales.js?v=3';
-import {optionsOf} from '../data/questions.js?v=3';
-import {toggleOption} from '../engine/answers.js?v=3';
+import {el, icon, svg} from './dom.js?v=4';
+import {SCALES} from '../data/scales.js?v=4';
+import {optionsOf} from '../data/questions.js?v=4';
+import {toggleOption} from '../engine/answers.js?v=4';
 
 const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five'];
 

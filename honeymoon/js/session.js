@@ -1,5 +1,6 @@
-import {ENDPOINT} from './config.js?v=3';
-import {plainAnswers, settledAnswers, progressOf} from './engine/answers.js?v=3';
+import {ENDPOINT} from './config.js?v=4';
+import {useNames} from './data/scales.js?v=4';
+import {plainAnswers, settledAnswers, progressOf} from './engine/answers.js?v=4';
 
 const CURRENT = 'little-escape:current';
 const SAVE_AFTER_MS = 1200;
@@ -65,8 +66,12 @@ export function openStore({onSync = () => {}, onLocked = () => {}} = {}) {
   const keepDraft = () => device.write(draftKey(store.session, store.person), {answers: store.answers, unsent: [...unsent]});
   const identity = () => ({session: store.session, person: store.person, token: store.token});
 
+  function keepStatus(status) {
+    store.status = status;
+    useNames(status.names);
+  }
   function absorb(reply) {
-    if (reply.status) store.status = reply.status;
+    if (reply.status) keepStatus(reply.status);
     if (reply.mine) {
       store.mine = reply.mine;
       Object.entries(reply.mine.answers).forEach(([id, entry]) => {
@@ -140,14 +145,14 @@ export function openStore({onSync = () => {}, onLocked = () => {}} = {}) {
       }
       remember();
     },
-    async create() {
-      const {session} = await call('create');
+    async create(names) {
+      const {session} = await call('create', {names});
       store.use(session);
       return session;
     },
     async peek() {
       const {status} = await call('open', {session: store.session});
-      store.status = status;
+      keepStatus(status);
       return status;
     },
     async join(person, pin) {

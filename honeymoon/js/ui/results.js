@@ -1,18 +1,18 @@
-import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=3';
-import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=3';
-import {itinerary} from './itinerary.js?v=3';
-import {setTimeOfDay} from './questionnaire.js?v=3';
-import {copyText, openWhatsApp} from './share.js?v=3';
-import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=3';
-import {COUNTRIES} from '../data/destinations.js?v=3';
-import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=3';
-import {plainAnswers} from '../engine/answers.js?v=3';
-import {buildProfile} from '../engine/profile.js?v=3';
-import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=3';
-import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=3';
-import {questionsWorthAsking} from '../engine/discovery.js?v=3';
-import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=3';
-import {listOf, sentenceCase} from '../engine/format.js?v=3';
+import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=4';
+import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=4';
+import {itinerary} from './itinerary.js?v=4';
+import {setTimeOfDay} from './questionnaire.js?v=4';
+import {copyText, openWhatsApp} from './share.js?v=4';
+import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=4';
+import {COUNTRIES} from '../data/destinations.js?v=4';
+import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=4';
+import {plainAnswers} from '../engine/answers.js?v=4';
+import {buildProfile} from '../engine/profile.js?v=4';
+import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=4';
+import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=4';
+import {questionsWorthAsking} from '../engine/discovery.js?v=4';
+import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=4';
+import {listOf, sentenceCase} from '../engine/format.js?v=4';
 
 const MOST_ROUNDS = 3;
 

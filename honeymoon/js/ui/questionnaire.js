@@ -1,8 +1,8 @@
-import {el, button, icon, svg, words} from './dom.js?v=3';
-import {inputFor} from './inputs.js?v=3';
-import {QUESTIONS, SECTIONS} from '../data/questions.js?v=3';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=3';
-import {visibleQuestions, isAnswered, describeAnswer, numberOf} from '../engine/answers.js?v=3';
+import {el, button, icon, svg, words} from './dom.js?v=4';
+import {inputFor} from './inputs.js?v=4';
+import {QUESTIONS, SECTIONS} from '../data/questions.js?v=4';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=4';
+import {visibleQuestions, isAnswered, describeAnswer, numberOf} from '../engine/answers.js?v=4';
 
 const SETTLE_MS = 320;
 export const FEWEST_ANSWERS = 8;

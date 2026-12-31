@@ -1,8 +1,8 @@
-import {el, button, busy, problemText} from './dom.js?v=3';
-import {inputFor} from './inputs.js?v=3';
-import {skyline, setTimeOfDay} from './questionnaire.js?v=3';
-import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=3';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=3';
+import {el, button, busy, problemText} from './dom.js?v=4';
+import {inputFor} from './inputs.js?v=4';
+import {skyline, setTimeOfDay} from './questionnaire.js?v=4';
+import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=4';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=4';
 
 export function moreScreen({store, go, topBar}) {
   setTimeOfDay(1);

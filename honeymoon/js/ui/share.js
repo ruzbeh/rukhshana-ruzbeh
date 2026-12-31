@@ -1,4 +1,4 @@
-import {toast} from './dom.js?v=3';
+import {toast} from './dom.js?v=4';
 
 export const privateLink = session => `${location.origin}${location.pathname}#s=${session}`;
 
@@ -22,6 +22,9 @@ export async function copyText(text, done = 'Copied') {
 }
 
 export const openWhatsApp = text => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+
+export const plannerLink = () => `${location.origin}${location.pathname}`;
+export const friendsText = () => `Planning a trip for two? You each answer the same questions on your own, and it finds the trips that suit you both. Start your own plan here: ${plannerLink()}`;
 
 export const inviteText = session =>
   `I’ve started planning our honeymoon. There are a few questions for each of us to answer on our own, and then it brings our answers together. Pick your name and set a PIN: ${privateLink(session)}`;

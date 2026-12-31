@@ -1,8 +1,13 @@
+// Two places in a plan, not two particular people: each plan brings its own names. The ids stay because the first plan is stored under them.
 export const PEOPLE = {
   rukhshana: {id: 'rukhshana', name: 'Rukhshana'},
   ruzbeh: {id: 'ruzbeh', name: 'Ruzbeh'}
 };
 export const PEOPLE_IDS = Object.keys(PEOPLE);
+export const NAME_LIMIT = 24;
+const NAMES_BEFORE_PLANS_HAD_THEM = Object.fromEntries(PEOPLE_IDS.map(id => [id, PEOPLE[id].name]));
+export const useNames = names => PEOPLE_IDS.forEach(id => { PEOPLE[id].name = (names || NAMES_BEFORE_PLANS_HAD_THEM)[id]; });
+export const coupleNames = () => PEOPLE_IDS.map(id => PEOPLE[id].name).join(' & ');
 export const partnerOf = person => PEOPLE_IDS.find(id => id !== person);
 
 export const IMPORTANCE = [

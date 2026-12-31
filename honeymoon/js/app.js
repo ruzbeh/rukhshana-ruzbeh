@@ -1,11 +1,11 @@
-import {openStore, isSessionId} from './session.js?v=3';
-import {el, icon, toast, busy, problemText} from './ui/dom.js?v=3';
-import {questionScreen, reviewScreen, firstOpenQuestion, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=3';
-import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=3';
-import {resultsScreen} from './ui/results.js?v=3';
-import {tripScreen} from './ui/trip.js?v=3';
-import {moreScreen} from './ui/more.js?v=3';
-import {PEOPLE, partnerOf} from './data/scales.js?v=3';
+import {openStore, isSessionId} from './session.js?v=4';
+import {el, icon, toast, busy, problemText} from './ui/dom.js?v=4';
+import {questionScreen, reviewScreen, firstOpenQuestion, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=4';
+import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=4';
+import {resultsScreen} from './ui/results.js?v=4';
+import {tripScreen} from './ui/trip.js?v=4';
+import {moreScreen} from './ui/more.js?v=4';
+import {PEOPLE, partnerOf} from './data/scales.js?v=4';
 
 const CHECK_PARTNER_EVERY_MS = 45000;
 const stage = document.getElementById('app');
@@ -40,8 +40,8 @@ function topBar({title, detail}) {
 
 const SCREENS = {
   loading: () => loadingScreen(route.text || 'Opening your plan'),
-  welcome: () => welcomeScreen({create: async () => {
-    await store.create();
+  welcome: () => welcomeScreen({create: async names => {
+    await store.create(names);
     await store.peek();
     go({name: 'who'}, {replace: true});
   }}),

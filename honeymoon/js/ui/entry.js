@@ -1,16 +1,42 @@
-import {el, button, words, svg, busy, problemText, icon} from './dom.js?v=3';
-import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=3';
-import {copyText, privateLink, openWhatsApp, inviteText, nudgeText} from './share.js?v=3';
-import {setTimeOfDay} from './questionnaire.js?v=3';
+import {el, button, words, svg, busy, problemText, icon} from './dom.js?v=4';
+import {PEOPLE, PEOPLE_IDS, NAME_LIMIT, partnerOf} from '../data/scales.js?v=4';
+import {copyText, privateLink, openWhatsApp, inviteText, nudgeText, friendsText} from './share.js?v=4';
+import {setTimeOfDay} from './questionnaire.js?v=4';
 
 export const mark = () => svg('svg', {class: 'mark', viewBox: '0 0 64 40', 'aria-hidden': 'true'},
   svg('circle', {cx: 24, cy: 20, r: 17, class: 'mark-one'}), svg('circle', {cx: 41, cy: 20, r: 17, class: 'mark-two'}));
 
 const problemLine = () => el('p', {class: 'problem', role: 'alert'});
 
+const nameField = label => {
+  const input = el('input', {class: 'name-field', type: 'text', autocomplete: 'off', autocapitalize: 'words', spellcheck: 'false', maxlength: NAME_LIMIT});
+  return {input, holder: el('label', {class: 'name-row'}, el('span', {}, label), input)};
+};
+
 export function welcomeScreen({create}) {
   setTimeOfDay(0);
   const problem = problemLine();
+  const yours = nameField('Your name');
+  const theirs = nameField('Your partner’s name');
+  const begin = event => {
+    event.preventDefault();
+    problem.textContent = '';
+    const [mine, partners] = [yours, theirs].map(({input}) => input.value.replace(/\s+/g, ' ').trim());
+    if (!mine || !partners) {
+      problem.textContent = 'Add both names, so you each know which one to pick.';
+      return (mine ? theirs : yours).input.focus();
+    }
+    if (mine.toLowerCase() === partners.toLowerCase()) {
+      problem.textContent = 'Those are the same. Use a nickname for one of you.';
+      return theirs.input.focus();
+    }
+    const [first, second] = PEOPLE_IDS;
+    return busy(event.submitter || form, async () => {
+      try { await create({[first]: mine, [second]: partners}); } catch (error) { problem.textContent = problemText(error); }
+    });
+  };
+  const form = el('form', {class: 'pin-form names-form', novalidate: true, on: {submit: begin}}, yours.holder, theirs.holder,
+    el('button', {type: 'submit', class: 'button button-primary'}, el('span', {}, 'Begin')), problem);
   return el('div', {class: 'screen screen-entry'}, el('main', {class: 'entry'},
     mark(),
     el('h1', {class: 'title', tabindex: -1}, 'Our Little Escape'),
@@ -18,11 +44,8 @@ export function welcomeScreen({create}) {
     el('div', {class: 'prose'}, words(
       'You each answer a little over twenty questions, on your own. When you’ve both finished, your answers meet, and five routes come out of them.',
       'It takes about ten minutes each, and it saves as you go.')),
-    button('Begin', event => busy(event.currentTarget, async () => {
-      problem.textContent = '';
-      try { await create(); } catch (error) { problem.textContent = problemText(error); }
-    }), {kind: 'primary'}),
-    problem,
+    form,
+    el('p', {class: 'aside'}, 'Trips leave from Mumbai in March 2027, with costs in rupees.'),
     el('p', {class: 'aside'}, 'Already started? Open the private link one of you was sent.')));
 }
 
@@ -186,6 +209,7 @@ export function openMenu({store, go, lock, afterReset, notify}) {
     item('Look over my answers', leaveTo({name: 'review'})),
     item('Copy private link', () => { copyText(privateLink(store.session), 'Private link copied'); sheet.close(); }),
     store.status.people[partner].submittedAt ? null : item(`Send the link to ${partnerName}`, () => { openWhatsApp(inviteText(store.session)); sheet.close(); }),
+    item('Share the planner with another couple', () => { openWhatsApp(friendsText()); sheet.close(); }),
     item('Change my PIN', showChangePin),
     store.status.people[partner].joined ? item(`${partnerName} forgot their PIN`, showReset) : null,
     item('Lock on this device', async () => {
