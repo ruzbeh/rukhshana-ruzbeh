@@ -1,7 +1,7 @@
-import {el, svg} from './dom.js?v=1';
-import {PEOPLE, PEOPLE_IDS} from '../data/scales.js?v=1';
-import {COST_LABELS} from '../engine/planner.js?v=1';
-import {rupees, rupeeRange, sentenceCase} from '../engine/format.js?v=1';
+import {el, svg} from './dom.js?v=3';
+import {PEOPLE, PEOPLE_IDS} from '../data/scales.js?v=3';
+import {COST_LABELS} from '../engine/planner.js?v=3';
+import {rupees, rupeeRange, sentenceCase} from '../engine/format.js?v=3';
 
 const LOWEST = -2;
 const HIGHEST = 3;

@@ -1,7 +1,7 @@
-import {el, button, words, svg, busy, problemText, icon} from './dom.js?v=1';
-import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=1';
-import {copyText, privateLink, openWhatsApp, inviteText, nudgeText} from './share.js?v=1';
-import {setTimeOfDay} from './questionnaire.js?v=1';
+import {el, button, words, svg, busy, problemText, icon} from './dom.js?v=3';
+import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=3';
+import {copyText, privateLink, openWhatsApp, inviteText, nudgeText} from './share.js?v=3';
+import {setTimeOfDay} from './questionnaire.js?v=3';
 
 export const mark = () => svg('svg', {class: 'mark', viewBox: '0 0 64 40', 'aria-hidden': 'true'},
   svg('circle', {cx: 24, cy: 20, r: 17, class: 'mark-one'}), svg('circle', {cx: 41, cy: 20, r: 17, class: 'mark-two'}));
@@ -181,7 +181,8 @@ export function openMenu({store, go, lock, afterReset, notify}) {
   };
 
   body.append(...[
-    store.shared ? item('Our results', leaveTo({name: 'results'})) : null,
+    store.shared ? item('Our trip', leaveTo({name: 'trip'})) : null,
+    store.shared ? item('How it was worked out', leaveTo({name: 'results'})) : null,
     item('Look over my answers', leaveTo({name: 'review'})),
     item('Copy private link', () => { copyText(privateLink(store.session), 'Private link copied'); sheet.close(); }),
     store.status.people[partner].submittedAt ? null : item(`Send the link to ${partnerName}`, () => { openWhatsApp(inviteText(store.session)); sheet.close(); }),

@@ -1,11 +1,12 @@
-import {ENDPOINT} from './config.js?v=1';
-import {plainAnswers, settledAnswers, progressOf} from './engine/answers.js?v=1';
+import {ENDPOINT} from './config.js?v=3';
+import {plainAnswers, settledAnswers, progressOf} from './engine/answers.js?v=3';
 
 const CURRENT = 'little-escape:current';
 const SAVE_AFTER_MS = 1200;
 const RETRY_AFTER_MS = 15000;
 const GIVE_UP_AFTER_MS = 30000;
 const draftKey = (session, person) => `little-escape:draft:${session}:${person}`;
+const tripKey = (session, person) => `little-escape:trip:${session}:${person}`;
 
 export class ApiError extends Error {
   constructor(code, detail = {}) {
@@ -183,12 +184,15 @@ export function openStore({onSync = () => {}, onLocked = () => {}} = {}) {
     startRound: questions => asMe('startRound', {questions}),
     answerRound: (round, answers) => asMe('answerRound', {round, answers}),
     shortlist: (route, saved) => asMe('shortlist', {route, saved}),
+    keptTrips: () => device.read(tripKey(store.session, store.person)) || {},
+    keepTrips: kept => device.write(tripKey(store.session, store.person), kept),
     changePin: pin => asMe('changePin', {pin}),
     resetPartner: () => asMe('resetPartner', {}),
     async lock() {
       if (unsent.size) await send();
       await asMe('leave', {}).catch(error => { if (error.code !== 'locked') throw error; });
       device.remove(draftKey(store.session, store.person));
+      device.remove(tripKey(store.session, store.person));
       store.use(store.session);
     }
   });

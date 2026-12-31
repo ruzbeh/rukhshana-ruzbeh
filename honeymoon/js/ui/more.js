@@ -1,8 +1,8 @@
-import {el, button, busy, problemText} from './dom.js?v=1';
-import {inputFor} from './inputs.js?v=1';
-import {skyline, setTimeOfDay} from './questionnaire.js?v=1';
-import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=1';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=1';
+import {el, button, busy, problemText} from './dom.js?v=3';
+import {inputFor} from './inputs.js?v=3';
+import {skyline, setTimeOfDay} from './questionnaire.js?v=3';
+import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=3';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=3';
 
 export function moreScreen({store, go, topBar}) {
   setTimeOfDay(1);
@@ -19,7 +19,7 @@ export function moreScreen({store, go, topBar}) {
     const send = target => busy(target, async () => {
       try {
         await store.answerRound(round.id, given);
-        go({name: 'results', part: 'routes'}, {replace: true});
+        go({name: 'trip'}, {replace: true});
       } catch (error) { problem.textContent = problemText(error); }
     });
     const moveOn = () => last ? null : show(index + 1);

@@ -1,14 +1,15 @@
-import {el, button, icon, list, toast, fill} from './dom.js?v=1';
-import {meter} from './charts.js?v=1';
-import {copyText, openWhatsApp, printOnly} from './share.js?v=1';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=1';
-import {COUNTRIES} from '../data/destinations.js?v=1';
-import {WINDOWS, ENTRY} from '../data/estimates.js?v=1';
-import {coupleBand, bestVersion} from '../engine/matching.js?v=1';
-import {STAY_LEVELS, COST_LABELS, dayByDay, nightLimits, weatherAt} from '../engine/planner.js?v=1';
-import {placeLine, reasonsFor, compromisesFor, unmetEssentials, weatherText, mainExperiences, travelText, planAsText, personBands} from '../engine/explain.js?v=1';
-import {essentials} from '../engine/insights.js?v=1';
-import {nightsText, rupeeRange, sentenceCase} from '../engine/format.js?v=1';
+import {tastesOf} from '../engine/package.js?v=3';
+import {el, button, icon, list, toast, fill} from './dom.js?v=3';
+import {meter} from './charts.js?v=3';
+import {copyText, openWhatsApp, printOnly} from './share.js?v=3';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=3';
+import {COUNTRIES} from '../data/destinations.js?v=3';
+import {WINDOWS, ENTRY} from '../data/estimates.js?v=3';
+import {coupleBand, bestVersion} from '../engine/matching.js?v=3';
+import {STAY_LEVELS, COST_LABELS, dayByDay, nightLimits, weatherAt} from '../engine/planner.js?v=3';
+import {placeLine, reasonsFor, compromisesFor, unmetEssentials, weatherText, mainExperiences, travelText, planAsText, personBands} from '../engine/explain.js?v=3';
+import {essentials} from '../engine/insights.js?v=3';
+import {nightsText, rupeeRange, sentenceCase} from '../engine/format.js?v=3';
 
 const ESTIMATE_NOTE = 'Costs, weather and travel times are planning estimates. Check each one before you book.';
 
@@ -35,13 +36,11 @@ const stopTable = plan => el('table', {class: 'stops'},
 
 const savedText = (savedBy, person) => {
   const partner = partnerOf(person);
-  if (savedBy.length === 2) return 'Saved by both of you';
-  if (savedBy.includes(person)) return 'Saved';
-  return savedBy.includes(partner) ? `${PEOPLE[partner].name} saved this` : '';
+  if (savedBy.length === 2) return 'You’ve both said yes';
+  if (savedBy.includes(person)) return 'You said yes';
+  return savedBy.includes(partner) ? `${PEOPLE[partner].name} said yes` : '';
 };
 
-export const tastesOf = profiles => Object.fromEntries(Object.keys(profiles[0].experiences)
-  .map(id => [id, profiles.reduce((sum, profile) => sum + Math.max(0, profile.experiences[id].enthusiasm || 0), 0)]));
 
 export function itinerary({match: suggested, rank, profiles, person, savedBy, toggleSaved, startOpen = false}) {
   let match = suggested;
@@ -123,7 +122,7 @@ export function itinerary({match: suggested, rank, profiles, person, savedBy, to
           el('p', {class: 'route-country'}, COUNTRIES[plan.country].name),
           el('h3', {}, placeLine(plan)),
           el('p', {class: 'route-name'}, plan.route.name)),
-        el('button', {type: 'button', class: 'save-button no-print', 'aria-pressed': String(isSaved), 'aria-label': isSaved ? 'Remove from shortlist' : 'Add to shortlist', 'data-keep': 'save', on: {click: save}}, icon('save'))),
+        el('button', {type: 'button', class: 'save-button no-print', 'aria-pressed': String(isSaved), 'aria-label': isSaved ? 'Take my yes back' : 'Say yes to this one', 'data-keep': 'save', on: {click: save}}, icon('save'))),
       savedText(saved, person) ? el('p', {class: 'route-saved'}, savedText(saved, person)) : null,
       match.includedForBreadth || suggested.includedForBreadth ? el('p', {class: 'route-note'}, 'Shown so you can compare both countries. Others in the list below fit your answers more closely.') : null,
       el('div', {class: 'meters'},

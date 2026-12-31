@@ -1,10 +1,11 @@
-import {openStore, isSessionId} from './session.js?v=1';
-import {el, icon, toast, busy, problemText} from './ui/dom.js?v=1';
-import {questionScreen, reviewScreen, firstOpenQuestion, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=1';
-import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=1';
-import {resultsScreen} from './ui/results.js?v=1';
-import {moreScreen} from './ui/more.js?v=1';
-import {PEOPLE, partnerOf} from './data/scales.js?v=1';
+import {openStore, isSessionId} from './session.js?v=3';
+import {el, icon, toast, busy, problemText} from './ui/dom.js?v=3';
+import {questionScreen, reviewScreen, firstOpenQuestion, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=3';
+import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=3';
+import {resultsScreen} from './ui/results.js?v=3';
+import {tripScreen} from './ui/trip.js?v=3';
+import {moreScreen} from './ui/more.js?v=3';
+import {PEOPLE, partnerOf} from './data/scales.js?v=3';
 
 const CHECK_PARTNER_EVERY_MS = 45000;
 const stage = document.getElementById('app');
@@ -58,8 +59,9 @@ const SCREENS = {
   },
   review: () => reviewScreen({store, go, submit, topBar}),
   waiting: () => waitingScreen({store, go, topBar}),
+  trip: () => tripScreen({store, go, topBar}),
   results: () => resultsScreen({store, go, topBar}),
-  more: () => moreScreen({store, go, topBar}) || resultsScreen({store, go, topBar}),
+  more: () => moreScreen({store, go, topBar}) || tripScreen({store, go, topBar}),
   problem: () => problemScreen({error: route.error, retry: start, startOver: () => {
     store.use(null);
     go({name: 'welcome'}, {replace: true});
@@ -91,7 +93,7 @@ function resume() {
 }
 
 function home() {
-  if (store.shared) return {name: 'results'};
+  if (store.shared) return {name: 'trip'};
   if (store.mine?.submittedAt) return store.mine.changedSinceSubmit ? {name: 'review'} : {name: 'waiting'};
   return store.progress().answered ? resume() : {name: 'intro'};
 }
@@ -99,7 +101,7 @@ function home() {
 const submit = target => busy(target, async () => {
   try {
     await store.submit();
-    go(store.shared ? {name: 'results'} : {name: 'waiting'});
+    go(store.shared ? {name: 'trip'} : {name: 'waiting'});
   } catch (error) { toast(problemText(error)); }
 });
 
@@ -121,21 +123,22 @@ async function openPeople() {
 }
 
 const sharedState = () => store.shared && JSON.stringify([store.shared.answers, store.shared.rounds]);
+const yesState = () => store.shared && JSON.stringify(store.shared.shortlist);
 
 async function refresh() {
   if (!store.token || document.visibilityState !== 'visible') return;
-  const before = {shared: sharedState(), status: JSON.stringify(store.status)};
+  const before = {shared: sharedState(), yes: yesState(), status: JSON.stringify(store.status)};
   try { await store.load(); } catch { return; }
   const partner = PEOPLE[partnerOf(store.person)].name;
   if (route.name === 'waiting') {
     if (store.shared) {
-      go({name: 'results'}, {replace: true});
-      toast(`${partner} has finished. Here’s how your answers meet.`);
+      go({name: 'trip'}, {replace: true});
+      toast(`${partner} has finished. Here’s where your answers lead.`);
     } else if (before.status !== JSON.stringify(store.status)) render({keepScroll: true});
-  } else if (route.name === 'results' && before.shared !== sharedState()) {
+  } else if (['results', 'trip'].includes(route.name) && before.shared !== sharedState()) {
     render({keepScroll: true});
     toast(`${partner} added something, so this has been updated.`);
-  }
+  } else if (route.name === 'trip' && before.yes !== yesState()) render({keepScroll: true});
 }
 
 async function start() {
@@ -157,19 +160,19 @@ async function start() {
   }
 }
 
-const NEEDS_PERSON = ['intro', 'question', 'review', 'waiting', 'results', 'more'];
+const NEEDS_PERSON = ['intro', 'question', 'review', 'waiting', 'trip', 'results', 'more'];
 window.addEventListener('popstate', event => {
   if (sessionInLink() && sessionInLink() !== store.session) return start();
   const next = event.state;
   if (!next || (NEEDS_PERSON.includes(next.name) && !store.token)) return start();
   if (['pin', 'who', 'welcome'].includes(next.name) && store.token) route = home();
-  else if (['results', 'more'].includes(next.name) && !store.shared) route = home();
+  else if (['trip', 'results', 'more'].includes(next.name) && !store.shared) route = home();
   else route = next;
   return render();
 });
 window.addEventListener('hashchange', () => { if (sessionInLink() && sessionInLink() !== store.session) start(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
-setInterval(() => { if (['waiting', 'results'].includes(route.name)) refresh(); }, CHECK_PARTNER_EVERY_MS);
+setInterval(() => { if (['waiting', 'trip', 'results'].includes(route.name)) refresh(); }, CHECK_PARTNER_EVERY_MS);
 window.addEventListener('beforeunload', event => { if (store.sync === 'offline' && store.hasUnsent()) event.preventDefault(); });
 
 start();

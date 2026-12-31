@@ -1,7 +1,7 @@
-import {DESTINATIONS, COUNTRIES} from '../data/destinations.js?v=1';
-import {LEGS, ARRIVALS, DEPARTURES} from '../data/routes.js?v=1';
-import {ESTIMATES, FLIGHTS} from '../data/estimates.js?v=1';
-import {hoursText} from './format.js?v=1';
+import {DESTINATIONS, COUNTRIES} from '../data/destinations.js?v=3';
+import {LEGS, ARRIVALS, DEPARTURES} from '../data/routes.js?v=3';
+import {ESTIMATES, FLIGHTS} from '../data/estimates.js?v=3';
+import {hoursText} from './format.js?v=3';
 
 export const STAY_LEVELS = [
   {id: 'comfort', label: 'Comfortable'},
@@ -66,12 +66,14 @@ export function planRoute(route, {nights, stayLevel = 'character', window = 'w2'
   };
 }
 
-export function costOf(plan) {
+const stayUplift = (place, window) => ESTIMATES.stayUpliftByWindow[place.blossom && place.country === 'japan' ? 'japanBlossom' : 'other'][window];
+export const stayPerNight = (place, level, window) => toRupees(place.country, place.stays[level][1] * stayUplift(place, window));
+
+export function costOf(plan, {activities} = {}) {
   const {country, window, stayLevel, stops, journeys, flight} = plan;
   const inRupees = amount => toRupees(country, amount);
-  const stays = sum(stops.map(({place, nights}) => {
-    const uplift = ESTIMATES.stayUpliftByWindow[place.blossom && country === 'japan' ? 'japanBlossom' : 'other'][window];
-    return inRupees(place.stays[stayLevel][1] * nights * uplift);
+  const stays = sum(stops.map(({place, nights, level = stayLevel}) => {
+    return stayPerNight(place, level, window) * nights;
   }));
   const daily = key => sum(stops.map(({place, nights}) => inRupees(place.daily[key] * nights)));
   const legs = inRupees(sum([journeys.arrive, ...journeys.between, journeys.depart].map(leg => leg.cost)));
@@ -82,7 +84,7 @@ export function costOf(plan) {
     stays,
     transport: legs + daily('local'),
     food: daily('food'),
-    activities: daily('activities'),
+    activities: activities ?? daily('activities'),
     paperwork: visaRupees + 2 * ESTIMATES.insurancePerPerson.INR
   };
   parts.misc = ESTIMATES.miscShare * (parts.stays + parts.transport + parts.food + parts.activities);
@@ -125,7 +127,7 @@ function pickBlocks(place, count, tastes, used) {
   return open.sort((a, b) => b.appeal - a.appeal || a.order - b.order).slice(0, count).sort((a, b) => a.order - b.order).map(({day}) => day);
 }
 
-export function dayByDay(plan, {freeShare = 0.25, tastes = {}} = {}) {
+export function dayByDay(plan, {freeShare = 0.25, tastes = {}, picks = null} = {}) {
   const {stops, journeys, flight, stayLevel} = plan;
   const fullDays = stops.map(stop => stop.nights - 1);
   let freeLeft = Math.round(sum(fullDays) * freeShare);
@@ -144,8 +146,8 @@ export function dayByDay(plan, {freeShare = 0.25, tastes = {}} = {}) {
   const add = day => days.push({number: days.length + 1, ...day});
   if (flight.nights) add({title: 'Leave Mumbai', stay: 'On the plane', travel: flight.out, level: 1, rest: 'Sleep on board if you can', kind: 'travel'});
 
-  stops.forEach(({place, nights}, index) => {
-    const stay = `${place.name}, ${place.stays[stayLevel][0]}`;
+  stops.forEach(({place, nights, level = stayLevel}, index) => {
+    const stay = `${place.name}, ${place.stays[level][0]}`;
     if (index === 0) {
       add({title: `Arrive in ${place.name}`, stay, travel: flight.nights ? journeys.arrive.how : `${flight.out} ${journeys.arrive.how}.`, afternoon: place.arrive, level: 2, rest: 'The rest of the day', kind: 'travel'});
     } else {
@@ -153,7 +155,7 @@ export function dayByDay(plan, {freeShare = 0.25, tastes = {}} = {}) {
       const from = stops[index - 1].place.name;
       add({title: `${from} to ${place.name}`, stay, travel: `${leg.how}, ${hoursText(leg.hours)}`, afternoon: place.arrive, level: Math.max(1, Math.min(4, Math.round(legEffort(leg.hours)))), rest: leg.hours > 4 ? 'The evening' : 'Late afternoon and evening', kind: 'travel'});
     }
-    const blocks = pickBlocks(place, nights - 1 - freeAt[index], tastes, used);
+    const blocks = picks ? place.days.filter(day => picks[index].includes(day.title)).slice(0, Math.max(0, nights - 1)) : pickBlocks(place, nights - 1 - freeAt[index], tastes, used);
     blocks.forEach(block => used.add(`${place.id}:${block.title}`));
     const full = [];
     const freeCount = nights - 1 - blocks.length;

@@ -1,7 +1,7 @@
-import {QUESTIONS, questionById, optionsOf} from '../data/questions.js?v=1';
-import {EXPERIENCES, STAY_QUALITIES, SETTINGS, importanceOf, comfortOf} from '../data/scales.js?v=1';
-import {settledAnswers} from './answers.js?v=1';
-import {applyFollowUps} from './followups.js?v=1';
+import {QUESTIONS, questionById, optionsOf} from '../data/questions.js?v=3';
+import {EXPERIENCES, STAY_QUALITIES, SETTINGS, importanceOf, comfortOf} from '../data/scales.js?v=3';
+import {settledAnswers} from './answers.js?v=3';
+import {applyFollowUps} from './followups.js?v=3';
 
 const pickedOptions = (answers, id) => {
   const question = questionById(id);

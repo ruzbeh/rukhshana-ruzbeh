@@ -1,18 +1,18 @@
-import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=1';
-import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=1';
-import {itinerary} from './itinerary.js?v=1';
-import {setTimeOfDay} from './questionnaire.js?v=1';
-import {copyText, openWhatsApp} from './share.js?v=1';
-import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=1';
-import {COUNTRIES} from '../data/destinations.js?v=1';
-import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=1';
-import {plainAnswers} from '../engine/answers.js?v=1';
-import {buildProfile} from '../engine/profile.js?v=1';
-import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=1';
-import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=1';
-import {questionsWorthAsking} from '../engine/discovery.js?v=1';
-import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=1';
-import {listOf, sentenceCase} from '../engine/format.js?v=1';
+import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=3';
+import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=3';
+import {itinerary} from './itinerary.js?v=3';
+import {setTimeOfDay} from './questionnaire.js?v=3';
+import {copyText, openWhatsApp} from './share.js?v=3';
+import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=3';
+import {COUNTRIES} from '../data/destinations.js?v=3';
+import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=3';
+import {plainAnswers} from '../engine/answers.js?v=3';
+import {buildProfile} from '../engine/profile.js?v=3';
+import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=3';
+import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=3';
+import {questionsWorthAsking} from '../engine/discovery.js?v=3';
+import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=3';
+import {listOf, sentenceCase} from '../engine/format.js?v=3';
 
 const MOST_ROUNDS = 3;
 
@@ -25,7 +25,11 @@ export function readTogether(shared) {
   const ranked = rankRoutes(profiles);
   const finished = shared.rounds.filter(round => round.answers);
   const before = finished.length ? rankRoutes(profilesAfter(finished.slice(0, -1))) : null;
-  return {profiles, ranked, five: topFive(ranked), lean: countryLean(ranked), before, waiting: shared.rounds.find(round => !round.answers) || null};
+  const said = {
+    answers: Object.fromEntries(PEOPLE_IDS.map(person => [person, plainAnswers(shared.answers[person])])),
+    followUps: Object.fromEntries(PEOPLE_IDS.map(person => [person, followUpsOf(person, shared.rounds)]))
+  };
+  return {profiles, ranked, five: topFive(ranked), lean: countryLean(ranked), before, said, waiting: shared.rounds.find(round => !round.answers) || null};
 }
 
 const section = (id, title, intro, ...content) => el('section', {class: 'part', id}, el('h2', {tabindex: -1}, title), intro ? el('p', {class: 'part-intro'}, intro) : null, ...content);
@@ -119,7 +123,7 @@ function changeText({before, ranked}) {
   return place === 0 ? `Your extra answers kept ${listOf(stopNames(now))} in first place.` : `Your extra answers moved ${listOf(stopNames(now))} from number ${place + 1} to first.`;
 }
 
-function moreQuestionsBox({together, store, go}) {
+export function moreQuestionsBox({together, store, go}) {
   const partner = PEOPLE[partnerOf(store.person)].name;
   const holder = el('div', {class: 'more-questions no-print'});
   const {waiting, lean} = together;
@@ -207,9 +211,9 @@ export function resultsScreen({store, go, topBar}) {
   const savedHolder = el('div', {class: 'saved'});
   const drawSaved = () => {
     const kept = ranked.filter(match => savedBy(match.plan.route.id).length);
-    savedHolder.replaceChildren(...(kept.length ? [el('h3', {}, 'Your shortlist'), el('ul', {class: 'points'}, kept.map(match => {
+    savedHolder.replaceChildren(...(kept.length ? [el('h3', {}, 'Said yes to'), el('ul', {class: 'points'}, kept.map(match => {
       const by = savedBy(match.plan.route.id);
-      return el('li', {}, `${placeLine(match.plan)}: saved by ${by.length === 2 ? 'both of you' : PEOPLE[by[0]].name}`);
+      return el('li', {}, `${placeLine(match.plan)}: ${by.length === 2 ? 'both of you' : PEOPLE[by[0]].name}`);
     }))] : []));
   };
   drawSaved();
@@ -223,7 +227,8 @@ export function resultsScreen({store, go, topBar}) {
     topBar({title: 'Our Little Escape', detail: ''}),
     resultsNav(),
     el('main', {class: 'results'},
-      el('h1', {class: 'unseen', tabindex: -1}, 'Your results'),
+      el('h1', {class: 'unseen', tabindex: -1}, 'How this was worked out'),
+      el('p', {class: 'back-to-trip no-print'}, button('Back to our trip', () => go({name: 'trip'}), {kind: 'soft', iconName: 'back'})),
       store.mine.changedSinceSubmit ? el('div', {class: 'more-questions no-print'}, el('h3', {}, 'You’ve changed some answers'), el('p', {}, 'They won’t count until you send them again.'), button('Look and send', () => go({name: 'review'}), {kind: 'primary'})) : null,
       personalityPart(combined, lean.quiet),
       agreePart(profiles),
