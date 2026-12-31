@@ -2792,8 +2792,18 @@
     return '';
   }
 
-  const SIGN_OFF_BY_GROUP = {Jamshed: 'Jamshed & Meherzin', Meherzin: 'Meherzin & Jamshed'};
-  const inviteSignOff = invitation => SIGN_OFF_BY_GROUP[phoneGroup() || invitation.group] || 'Naazlina and Zarir';
+  const SIGN_OFFS = {
+    ruzbeh: {byGroup: {Zenia: 'Zenia', Ruzbeh: 'Ruzbeh & Rukhshana'}, otherwise: 'Aban and Soli'},
+    rukhshana: {
+      byGroup: {Xerxes: 'Xerxes', Rukhshana: 'Rukhshana & Ruzbeh', Jamshed: 'Jamshed & Meherzin', Meherzin: 'Meherzin & Jamshed'},
+      otherwise: 'Naazlina and Zarir'
+    }
+  };
+  const inviteSignOff = invitation => {
+    const [side, group] = phoneGroup() ? [state.phoneOwner, phoneGroup()] : [invitation.side, invitation.group];
+    const signOffs = SIGN_OFFS[side] || SIGN_OFFS.rukhshana;
+    return signOffs.byGroup[group] || signOffs.otherwise;
+  };
 
   function inviteText(invitation) {
     return [
