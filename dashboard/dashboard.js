@@ -26,7 +26,7 @@
   };
   const greetingName = invitation => capitalizeLowercaseName(invitation.name.replace(/^the\s+/i, '').replace(/\s*\([^()]*\)$/, ''));
   const STORE = 'wedding-dashboard:';
-  const GROUPS = {ruzbeh: ['Dad', 'Mom', 'Zenia', 'Ruzbeh', 'Common', 'Demo'], rukhshana: ['Dad', 'Mom', 'Xerxes', 'Rukhshana', 'Jamshed', 'Meherzin', 'Common', 'Demo']};
+  const GROUPS = {ruzbeh: ['Dad', 'Mom', 'Zenia', 'Ruzbeh', 'Common', 'Demo'], rukhshana: ['Dad', 'Mom', 'Xerxes', 'Rukhshana', 'Jamshed', 'Meherzin', 'Cyrus', 'Common', 'Demo']};
   const NO_GROUP = 'none';
   const LIVE_EVERY_MS = 30 * 1000;
   const SIDE_LABELS = {all: 'Everyone', ruzbeh: 'Ruzbeh’s side', rukhshana: 'Rukhshana’s side', unassigned: 'No side set'};
