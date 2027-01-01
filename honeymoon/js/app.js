@@ -1,11 +1,12 @@
-import {openStore, isSessionId} from './session.js?v=5';
-import {el, icon, toast, busy, problemText} from './ui/dom.js?v=5';
-import {questionScreen, reviewScreen, firstOpenQuestion, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=5';
-import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=5';
-import {resultsScreen} from './ui/results.js?v=5';
-import {tripScreen} from './ui/trip.js?v=5';
-import {moreScreen} from './ui/more.js?v=5';
-import {PEOPLE, partnerOf} from './data/scales.js?v=5';
+import {openStore, isSessionId} from './session.js?v=6';
+import {el, icon, toast, busy, problemText} from './ui/dom.js?v=6';
+import {questionScreen, reviewScreen, firstOpenQuestion, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=6';
+import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=6';
+import {resultsScreen} from './ui/results.js?v=6';
+import {tripScreen} from './ui/trip.js?v=6';
+import {versionsScreen} from './ui/past.js?v=6';
+import {moreScreen} from './ui/more.js?v=6';
+import {PEOPLE, partnerOf} from './data/scales.js?v=6';
 
 const CHECK_PARTNER_EVERY_MS = 45000;
 const stage = document.getElementById('app');
@@ -30,7 +31,8 @@ const sessionInLink = () => {
 const addressFor = session => `${location.pathname}${session ? `#s=${session}` : ''}`;
 
 function topBar({title, detail}) {
-  const onQuestions = ['question', 'review', 'intro'].includes(route.name);
+  const lookingBack = route.name === 'review' && route.id;
+  const onQuestions = ['question', 'review', 'intro'].includes(route.name) && !lookingBack;
   return el('header', {class: 'top no-print'},
     el('div', {class: 'top-inner'},
       el('div', {class: 'top-words'}, el('span', {class: 'top-title'}, title), detail ? el('span', {class: 'top-detail'}, detail) : null),
@@ -57,10 +59,11 @@ const SCREENS = {
     const question = knownQuestion(route.id);
     return question ? questionScreen({question, store, reviewing: Boolean(route.reviewing), go, topBar}) : reviewScreen({store, go, submit, topBar});
   },
-  review: () => reviewScreen({store, go, submit, topBar}),
+  review: () => reviewScreen({store, go, submit, topBar, earlier: route.id}),
   waiting: () => waitingScreen({store, go, topBar}),
   trip: () => tripScreen({store, go, topBar}),
   results: () => resultsScreen({store, go, topBar}),
+  versions: () => versionsScreen({store, go, topBar, at: route.id}),
   more: () => moreScreen({store, go, topBar}) || tripScreen({store, go, topBar}),
   problem: () => problemScreen({error: route.error, retry: start, startOver: () => {
     store.use(null);
@@ -160,13 +163,13 @@ async function start() {
   }
 }
 
-const NEEDS_PERSON = ['intro', 'question', 'review', 'waiting', 'trip', 'results', 'more'];
+const NEEDS_PERSON = ['intro', 'question', 'review', 'waiting', 'trip', 'results', 'more', 'versions'];
 window.addEventListener('popstate', event => {
   if (sessionInLink() && sessionInLink() !== store.session) return start();
   const next = event.state;
   if (!next || (NEEDS_PERSON.includes(next.name) && !store.token)) return start();
   if (['pin', 'who', 'welcome'].includes(next.name) && store.token) route = home();
-  else if (['trip', 'results', 'more'].includes(next.name) && !store.shared) route = home();
+  else if (['trip', 'results', 'more', 'versions'].includes(next.name) && !store.shared) route = home();
   else route = next;
   return render();
 });

@@ -1,7 +1,7 @@
-import {DESTINATIONS, COUNTRIES} from '../data/destinations.js?v=5';
-import {LEGS, ARRIVALS, DEPARTURES} from '../data/routes.js?v=5';
-import {ESTIMATES, FLIGHTS} from '../data/estimates.js?v=5';
-import {hoursText} from './format.js?v=5';
+import {DESTINATIONS, COUNTRIES} from '../data/destinations.js?v=6';
+import {LEGS, ARRIVALS, DEPARTURES} from '../data/routes.js?v=6';
+import {ESTIMATES, FLIGHTS} from '../data/estimates.js?v=6';
+import {hoursText} from './format.js?v=6';
 
 export const STAY_LEVELS = [
   {id: 'comfort', label: 'Comfortable'},

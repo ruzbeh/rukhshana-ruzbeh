@@ -1,6 +1,6 @@
-import {ENDPOINT} from './config.js?v=5';
-import {useNames} from './data/scales.js?v=5';
-import {plainAnswers, settledAnswers, progressOf} from './engine/answers.js?v=5';
+import {ENDPOINT} from './config.js?v=6';
+import {useNames} from './data/scales.js?v=6';
+import {plainAnswers, settledAnswers, progressOf} from './engine/answers.js?v=6';
 
 const CURRENT = 'little-escape:current';
 const SAVE_AFTER_MS = 1200;
@@ -189,6 +189,7 @@ export function openStore({onSync = () => {}, onLocked = () => {}} = {}) {
     startRound: questions => asMe('startRound', {questions}),
     answerRound: (round, answers) => asMe('answerRound', {round, answers}),
     shortlist: (route, saved) => asMe('shortlist', {route, saved}),
+    keepTrip: trip => asMe('keepTrip', trip),
     keptTrips: () => device.read(tripKey(store.session, store.person)) || {},
     keepTrips: kept => device.write(tripKey(store.session, store.person), kept),
     changePin: pin => asMe('changePin', {pin}),

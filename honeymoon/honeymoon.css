@@ -217,6 +217,15 @@ a { color: var(--blue); text-underline-offset: 3px; }
 .review-line { display: block; }
 .review-open { color: var(--ink-soft); font-style: italic; }
 .review-row .icon { grid-column: 2; grid-row: 1 / span 2; align-self: center; transform: rotate(180deg); width: 18px; color: #8fa3cf; }
+.review-fixed { grid-template-columns: 1fr; }
+.review-when { margin: -2px 0 10px; font-size: 15px; color: var(--ink-soft); }
+.version-trip { font: 400 20px/1.35 var(--display); }
+.version-facts, .version-why { grid-column: 1; font-size: 15px; }
+.version-why { color: var(--ink-soft); }
+.version-now { margin-left: 8px; padding: 2px 9px; border-radius: 99px; background: var(--blue); color: #fff; font-size: 13px; }
+.versions { margin-top: 26px; }
+.versions .icon { grid-row: 1 / span 4; }
+.review-now { grid-column: 1; font-size: 15px; color: var(--blue); }
 .review-send { display: grid; gap: 18px; justify-items: start; margin-top: 40px; padding-top: 28px; border-top: 1px solid var(--line); }
 
 /* Results */

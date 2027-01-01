@@ -1,4 +1,4 @@
-import {MORE_COUNTRIES} from './countries/index.js?v=5';
+import {MORE_COUNTRIES} from './countries/index.js?v=6';
 
 /*
  * Every price, rate and seasonal assumption in one place. These are planning estimates, not quotes.

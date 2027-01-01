@@ -1,17 +1,18 @@
-import {el, svg, button, busy, toast, problemText} from './dom.js?v=5';
-import {setTimeOfDay} from './questionnaire.js?v=5';
-import {readTogether, moreQuestionsBox} from './results.js?v=5';
-import {copyText, openWhatsApp} from './share.js?v=5';
-import {PEOPLE, partnerOf, coupleNames} from '../data/scales.js?v=5';
-import {COUNTRIES} from '../data/destinations.js?v=5';
-import {WINDOWS} from '../data/estimates.js?v=5';
-import {PHOTO_FOLDER, photoFor, photosOf} from '../data/photos.js?v=5';
-import {STAY_LEVELS, COST_LABELS, weatherAt, stayPerNight} from '../engine/planner.js?v=5';
-import {tastesOf, suggestedTrip, restoredTrip, sameTrip, tripPlan, tripCost, tripDays, tripStops, dayPrices, tripAsText, datedNotes, withNights, withLevel, withPick, withLeave, windowOf, FIRST_LEAVE_DAY, LAST_LEAVE_DAY} from '../engine/package.js?v=5';
-import {BENDS, bendOutcome, bendText} from '../engine/bends.js?v=5';
-import {essentials, combinedProfile} from '../engine/insights.js?v=5';
-import {reasonsFor, unmetEssentials, stopNames, placeLine} from '../engine/explain.js?v=5';
-import {rupees, rupeesInFull, rupeeRange, sentenceCase, lowerFirst, nightsText, hoursText, dateText, spanText, shortDateText, inOurVoice} from '../engine/format.js?v=5';
+import {el, svg, button, busy, toast, problemText} from './dom.js?v=6';
+import {setTimeOfDay} from './questionnaire.js?v=6';
+import {readTogether, moreQuestionsBox} from './results.js?v=6';
+import {copyText, openWhatsApp} from './share.js?v=6';
+import {PEOPLE, partnerOf, coupleNames} from '../data/scales.js?v=6';
+import {COUNTRIES} from '../data/destinations.js?v=6';
+import {WINDOWS} from '../data/estimates.js?v=6';
+import {PHOTO_FOLDER, photoFor, photosOf} from '../data/photos.js?v=6';
+import {STAY_LEVELS, COST_LABELS, weatherAt, stayPerNight} from '../engine/planner.js?v=6';
+import {tastesOf, suggestedTrip, restoredTrip, sameTrip, tripPlan, tripCost, tripDays, tripStops, dayPrices, tripAsText, datedNotes, withNights, withLevel, withPick, withLeave, windowOf, FIRST_LEAVE_DAY, LAST_LEAVE_DAY} from '../engine/package.js?v=6';
+import {BENDS, bendOutcome, bendText} from '../engine/bends.js?v=6';
+import {iterations, dayText, timeText} from '../engine/history.js?v=6';
+import {essentials, combinedProfile} from '../engine/insights.js?v=6';
+import {reasonsFor, unmetEssentials, stopNames, placeLine} from '../engine/explain.js?v=6';
+import {rupees, rupeesInFull, rupeeRange, sentenceCase, lowerFirst, nightsText, hoursText, dateText, spanText, shortDateText, inOurVoice} from '../engine/format.js?v=6';
 
 const LEG_ICONS = {
   flight: 'M21 3 3 10.5l7 2.5 2.5 7L21 3Z',
@@ -99,7 +100,7 @@ function routePart({plan, trip, stops, days}, nextLeave) {
     el('div', {}, el('p', {class: 'leg-place'}, place.name), el('p', {class: 'leg-detail'}, `${nightsText(nights)} · ${spanText(from, to)}`)));
   const shift = (step, label) => el('button', {...tap('leave', {step}), class: 'chip', 'aria-disabled': String(nextLeave(trip.leave, step) === null)}, label);
   return part('route', 'Where we go', null, el('ol', {class: 'legs'},
-    end('Mumbai', `We leave on ${dateText(days[0].date)}`, el('div', {class: 'chips', role: 'group', 'aria-label': 'Change the day we leave'}, shift(-1, 'A day earlier'), shift(1, 'A day later'))),
+    end('Mumbai', `We leave on ${dateText(days[0].date)}`, nextLeave ? el('div', {class: 'chips', role: 'group', 'aria-label': 'Change the day we leave'}, shift(-1, 'A day earlier'), shift(1, 'A day later')) : null),
     move('flight', `${plan.flight.out}${['', ' We land the next day.', ' We land two days later.'][plan.flight.nights]} Then ${lowerFirst(arrive.how)}, ${hoursText(arrive.hours)}.`),
     stops.flatMap((stop, index) => [
       stay(stop),
@@ -184,7 +185,7 @@ const totalBar = ({cost, plan}, limit) => {
     el('span', {class: 'trip-total-words'}, `${nightsText(plan.nightsAway)} · ${budget ? budget.short : 'for two, from Mumbai'}`));
 };
 
-function costPart({cost, changed}, limit, twoBudgets) {
+function costPart({cost, changed}, limit, twoBudgets, {lookingBack = false} = {}) {
   const budget = budgetLine(cost.total, limit);
   return part('costs', 'What it costs', null,
     el('div', {class: 'cost-card'},
@@ -193,7 +194,7 @@ function costPart({cost, changed}, limit, twoBudgets) {
       budget ? el('p', {class: `cost-budget ${budget.inside ? '' : 'cost-over'}`}, budget.full, twoBudgets ? ' That’s the lower of your two budgets.' : '') : null,
       el('dl', {class: 'cost-rows'}, Object.keys(COST_LABELS).map(id => el('div', {}, el('dt', {}, COST_LABELS[id]), el('dd', {}, rupeesInFull(cost.parts[id]))))),
       el('p', {class: 'trip-small'}, `Likely range ${rupeeRange(cost.low, cost.high)}. These are planning estimates, not live prices.`)),
-    el('div', {class: 'button-row'},
+    lookingBack ? null : el('div', {class: 'button-row'},
       el('button', {...tap('send'), class: 'button button-soft'}, 'Send this plan on WhatsApp'),
       el('button', {...tap('copy'), class: 'button button-soft'}, 'Copy it'),
       changed ? el('button', {...tap('reset'), class: 'button button-soft'}, 'Back to the suggested plan') : null));
@@ -212,13 +213,14 @@ function bendsPart(offered, picked, bent) {
       outcome.sameRoute ? null : el('button', {...tap('bent', {bend: picked}), class: 'button button-soft'}, 'Show me that trip')) : null);
 }
 
-function othersPart(others, markOf) {
+function othersPart(others, markOf, versionCount) {
   return part('others', 'Other trips that fit', 'Tap one to look at it the same way.',
     el('div', {class: 'others'}, others.map(match => el('button', {...tap('route', {route: match.plan.route.id}), class: 'other'},
       el('span', {class: 'other-places'}, placeLine(match.plan)),
       markOf(match) ? el('span', {class: 'other-mark'}, markOf(match)) : null,
       el('span', {class: 'other-facts'}, `${COUNTRIES[match.plan.country].name} · ${nightsText(match.plan.nightsAway)} · about ${rupees(match.cost.total)}`)))),
-    el('button', {...tap('worked'), class: 'button button-text'}, 'How this was worked out'));
+    el('button', {...tap('worked'), class: 'button button-text'}, 'How this was worked out'),
+    versionCount > 1 ? el('button', {...tap('versions'), class: 'button button-text'}, `Earlier trips (${versionCount - 1})`) : null);
 }
 
 function yesPart({plan}, saidYes, person) {
@@ -248,13 +250,60 @@ function creditsPart({stops}) {
       el('ul', {}, used.map(({title, by, licence, page}) => el('li', {}, el('a', {href: page, target: '_blank', rel: 'noopener noreferrer'}, title), ` by ${by}, ${licence}, cropped.`)))) : null);
 }
 
+const hasTwoBudgets = profiles => new Set(profiles.filter(profile => profile.budget).map(profile => profile.budget.limit)).size > 1;
+const modelOf = (match, suggested, trip) => ({
+  match, suggested, trip, plan: tripPlan(trip), stops: tripStops(trip), days: tripDays(trip),
+  cost: tripCost(trip, suggested), prices: dayPrices(suggested), changed: !sameTrip(trip, suggested)
+});
+const figuresOf = ({match, plan, cost}) => ({route: match.plan.route.id, nights: plan.nightsAway, total: Math.round(cost.total)});
+
+// The trip kept at the time wins. Without one, the answers of that time are worked through again.
+export function tripThen({kept, shared}) {
+  const {profiles, ranked} = readTogether(shared);
+  const keptMatch = kept && ranked.find(({plan}) => plan.route.id === kept.route);
+  const match = keptMatch || ranked[0];
+  const suggested = suggestedTrip(match, tastesOf(profiles));
+  const model = modelOf(match, suggested, suggested);
+  return {model, profiles, figures: keptMatch ? kept : figuresOf(model), asSeen: Boolean(keptMatch)};
+}
+
+export function pastTripScreen({version, store, go, topBar}) {
+  setTimeOfDay(0);
+  const {model, profiles, figures, asSeen} = tripThen(version);
+  const {plan, cost} = model;
+  const settled = Object.values(store.shared.shortlist).some(people => people.length === 2);
+  const sameAnswers = version.sentAt[store.person] === store.shared.sentAt[store.person];
+  const notes = [
+    asSeen ? null : 'Worked out again from what you’d both said by then, with the places and prices in the planner today. It may not be the exact trip you saw.',
+    asSeen && rupees(figures.total) !== rupees(cost.total) ? `That day it came to about ${rupees(figures.total)}. Prices here are today’s.` : null
+  ].filter(Boolean);
+  const bringBack = () => {
+    store.keepTrips({...store.keptTrips(), chosen: model.match.plan.route.id});
+    go({name: 'trip'});
+  };
+  return el('div', {class: 'screen screen-trip'},
+    topBar({title: 'An earlier trip', detail: ''}),
+    el('main', {class: 'trip'},
+      el('div', {class: 'trip-region'}, heroPart(model, {headline: `${COUNTRIES[plan.country].name}, as of ${dayText(version.at)}`, notes})),
+      el('div', {class: 'trip-region'},
+        momentsPart(model), routePart(model), askedPart(model, profiles), daysPart(model),
+        costPart(model, combinedProfile(profiles).limit, hasTwoBudgets(profiles), {lookingBack: true}),
+        part('then', 'From here', `This is where you stood at ${timeText(version.at)} on ${dayText(version.at)}.`,
+          el('div', {class: 'button-row'},
+            settled ? null : button('Look at this trip again', bringBack, {kind: 'primary'}),
+            sameAnswers ? null : button('Your answers then', () => go({name: 'review', id: String(version.sentAt[store.person])}), {kind: 'soft'}),
+            button('Our trips so far', () => go({name: 'versions'}), {kind: 'soft'})))),
+      creditsPart(model)));
+}
+
 export function tripScreen({store, go, topBar}) {
   setTimeOfDay(0);
   const together = readTogether(store.shared);
   const {profiles, ranked, five, lean, waiting, said} = together;
   const tastes = tastesOf(profiles);
   const combined = combinedProfile(profiles);
-  const twoBudgets = new Set(profiles.filter(profile => profile.budget).map(profile => profile.budget.limit)).size > 1;
+  const twoBudgets = hasTwoBudgets(profiles);
+  const versions = iterations(store.shared);
   const best = ranked[0];
   const matchOf = id => ranked.find(match => match.plan.route.id === id);
   const idOf = match => match.plan.route.id;
@@ -277,12 +326,12 @@ export function tripScreen({store, go, topBar}) {
   const read = () => {
     const match = matchOf(routeId);
     const suggested = suggestedTrip(match, tastes);
-    const trip = restoredTrip(trips[routeId], suggested);
-    return {
-      match, suggested, trip, plan: tripPlan(trip), stops: tripStops(trip), days: tripDays(trip),
-      cost: tripCost(trip, suggested), prices: dayPrices(suggested), changed: !sameTrip(trip, suggested)
-    };
+    return modelOf(match, suggested, restoredTrip(trips[routeId], suggested));
   };
+  if (versions.length && !versions[0].kept) {
+    const suggested = suggestedTrip(best, tastes);
+    store.keepTrip({at: versions[0].at, ...figuresOf(modelOf(best, suggested, suggested))}).catch(() => {});
+  }
   const bentTo = outcome => {
     const usual = suggestedTrip(matchOf(idOf(outcome.match)), tastes);
     const trip = restoredTrip(suggestedTrip(outcome.match, tastes), usual);
@@ -312,7 +361,7 @@ export function tripScreen({store, go, topBar}) {
     costPart(model, combined.limit, twoBudgets),
     bendsPart(offered, pickedBend, bent.get(pickedBend)));
   const drawEnd = model => el('div', {class: 'trip-region'},
-    othersPart(others(), markOf), yesPart(model, saidYes(routeId), store.person), creditsPart(model));
+    othersPart(others(), markOf, versions.length), yesPart(model, saidYes(routeId), store.person), creditsPart(model));
 
   let model = read();
   let top = drawTop(model);
@@ -372,6 +421,7 @@ export function tripScreen({store, go, topBar}) {
     },
     goto: ({target}) => moveTo(target),
     worked: () => go({name: 'results'}),
+    versions: () => go({name: 'versions'}),
     send: () => openWhatsApp(tripAsText(model.trip, model.suggested)),
     copy: () => copyText(tripAsText(model.trip, model.suggested), 'Plan copied'),
     yes: (details, target) => answer(target, true),

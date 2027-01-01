@@ -1,4 +1,4 @@
-import {MORE_PHOTOS} from './photos-more.js?v=5';
+import {MORE_PHOTOS} from './photos-more.js?v=6';
 
 /*
  * Photographs of each stop, all from Wikimedia Commons under licences that allow reuse with credit.

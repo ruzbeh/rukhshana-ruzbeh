@@ -1,4 +1,4 @@
-import {MORE_COUNTRIES} from './countries/index.js?v=5';
+import {MORE_COUNTRIES} from './countries/index.js?v=6';
 
 /*
  * A route is an ordered list of stops. `nights` is [fewest, ideal, most].

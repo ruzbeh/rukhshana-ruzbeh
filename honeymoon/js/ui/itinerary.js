@@ -1,15 +1,15 @@
-import {tastesOf, datedNotes, leaveDays} from '../engine/package.js?v=5';
-import {el, button, icon, list, toast, fill} from './dom.js?v=5';
-import {meter} from './charts.js?v=5';
-import {copyText, openWhatsApp, printOnly} from './share.js?v=5';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=5';
-import {COUNTRIES} from '../data/destinations.js?v=5';
-import {WINDOWS, ENTRY} from '../data/estimates.js?v=5';
-import {coupleBand, bestVersion} from '../engine/matching.js?v=5';
-import {STAY_LEVELS, COST_LABELS, dayByDay, nightLimits, weatherAt} from '../engine/planner.js?v=5';
-import {placeLine, reasonsFor, compromisesFor, unmetEssentials, weatherText, mainExperiences, travelText, planAsText, personBands} from '../engine/explain.js?v=5';
-import {essentials} from '../engine/insights.js?v=5';
-import {nightsText, rupeeRange, sentenceCase} from '../engine/format.js?v=5';
+import {tastesOf, datedNotes, leaveDays} from '../engine/package.js?v=6';
+import {el, button, icon, list, toast, fill} from './dom.js?v=6';
+import {meter} from './charts.js?v=6';
+import {copyText, openWhatsApp, printOnly} from './share.js?v=6';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=6';
+import {COUNTRIES} from '../data/destinations.js?v=6';
+import {WINDOWS, ENTRY} from '../data/estimates.js?v=6';
+import {coupleBand, bestVersion} from '../engine/matching.js?v=6';
+import {STAY_LEVELS, COST_LABELS, dayByDay, nightLimits, weatherAt} from '../engine/planner.js?v=6';
+import {placeLine, reasonsFor, compromisesFor, unmetEssentials, weatherText, mainExperiences, travelText, planAsText, personBands} from '../engine/explain.js?v=6';
+import {essentials} from '../engine/insights.js?v=6';
+import {nightsText, rupeeRange, sentenceCase} from '../engine/format.js?v=6';
 
 const ESTIMATE_NOTE = 'Costs, weather and travel times are planning estimates. Check each one before you book.';
 

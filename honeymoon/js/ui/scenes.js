@@ -1,4 +1,4 @@
-import {svg} from './dom.js?v=5';
+import {svg} from './dom.js?v=6';
 
 const DAY_SKY = '#dbe7f8';
 const WARM_SKY = '#fbe9d2';

@@ -1,6 +1,6 @@
-import {JAPAN} from './destinations-japan.js?v=5';
-import {VIETNAM} from './destinations-vietnam.js?v=5';
-import {MORE_COUNTRIES} from './countries/index.js?v=5';
+import {JAPAN} from './destinations-japan.js?v=6';
+import {VIETNAM} from './destinations-vietnam.js?v=6';
+import {MORE_COUNTRIES} from './countries/index.js?v=6';
 
 export const COUNTRIES = {
   japan: {id: 'japan', name: 'Japan', currency: 'JPY'},
