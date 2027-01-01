@@ -174,5 +174,10 @@ window.addEventListener('hashchange', () => { if (sessionInLink() && sessionInLi
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
 setInterval(() => { if (['waiting', 'trip', 'results'].includes(route.name)) refresh(); }, CHECK_PARTNER_EVERY_MS);
 window.addEventListener('beforeunload', event => { if (store.sync === 'offline' && store.hasUnsent()) event.preventDefault(); });
+// Not :active: iPhone Safari skips it on a quick tap, or with a touch listener keeps it through a whole scroll. A pointer press ends when scrolling takes over.
+const PRESSABLE = "button:not(:disabled, [aria-disabled='true'])";
+const releasePressed = () => document.querySelectorAll('[data-pressed]').forEach(button => button.removeAttribute('data-pressed'));
+document.addEventListener('pointerdown', event => { if (event.button === 0) event.target.closest?.(PRESSABLE)?.setAttribute('data-pressed', ''); }, {passive: true});
+['pointerup', 'pointercancel'].forEach(released => document.addEventListener(released, releasePressed, {passive: true}));
 
 start();
