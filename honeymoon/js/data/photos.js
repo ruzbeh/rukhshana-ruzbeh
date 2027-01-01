@@ -1,3 +1,5 @@
+import {MORE_PHOTOS} from './photos-more.js?v=5';
+
 /*
  * Photographs of each stop, all from Wikimedia Commons under licences that allow reuse with credit.
  * `fits` says where one belongs: the arrival, a day with nothing planned, the stop's card, or a named day.
@@ -152,6 +154,8 @@ const PHOTOS = {
     {file: 'hcmc-3.jpg', fits: 'card', alt: 'An old apartment block full of cafés in central Ho Chi Minh City at night, every balcony lit by a different café', title: 'Saigon cafe apartment', by: 'Tranminhthong124', licence: 'CC BY-SA 4.0', page: 'https://commons.wikimedia.org/wiki/File:Saigon_cafe_apartment.jpg'}
   ]
 };
+
+Object.assign(PHOTOS, MORE_PHOTOS);
 
 export const PHOTO_FOLDER = 'assets/places/';
 export const photoFor = (place, fits) => (PHOTOS[place] || []).find(photo => photo.fits === fits) || null;
