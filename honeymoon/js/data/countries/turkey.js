@@ -66,7 +66,7 @@ export default {
       stayBest: {view: 0.7, character: 0.9, resort: 0.3, pool: 0.3, privateBath: 0.35},
       stays: {comfort: ['a family guesthouse under the castle', 70], character: ['a stone house with a fireplace in Şirince', 140], luxury: ['a hilltop house hotel among the olives', 290]},
       daily: {food: 50, activities: 75, local: 25},
-      arrive: 'Storks on the aqueduct, and gözleme in the square.',
+      arrive: 'Storks on the old columns, and gözleme in the square.',
       free: 'Village breakfast until noon, a walk in the olive groves.',
       days: [
         {title: 'Ephesus early', am: 'The marble street, the library and the terrace houses, in at opening', pm: 'The museum in town, then a rest', eve: 'Aegean greens and olive oil dishes', level: 3, suits: ['culture', 'unique', 'food']},
@@ -103,7 +103,7 @@ export default {
       stays: {comfort: ['a family pension below the terraces', 60], character: ['a small hotel with a thermal pool', 110], luxury: ['a thermal spa resort in Karahayıt', 230]},
       daily: {food: 40, activities: 90, local: 20},
       arrive: 'Up the white slope for the last light, shoes in hand.',
-      free: 'The hotel’s thermal pool and nothing else.',
+      free: 'A long soak in a thermal pool and nothing else.',
       days: [
         {title: 'Terraces and Hierapolis', am: 'In by the south gate before the coaches, the theatre and the street of tombs', pm: 'Float among fallen columns in the antique pool', eve: 'Simple dinner in the village', level: 3, suits: ['unique', 'culture', 'wellness', 'scenic']},
         {title: 'Aphrodisias', am: 'Drive to the marble stadium and the sculptors’ city', pm: 'Back for the thermal pool', eve: 'Early night', level: 3, suits: ['culture', 'outdoors', 'together']}
@@ -120,7 +120,7 @@ export default {
       stayBest: {view: 1, character: 0.8, resort: 0.45, pool: 0.5, privateBath: 0.4},
       stays: {comfort: ['a pension near the harbour', 70], character: ['a small hotel on the peninsula with a sea terrace', 135], luxury: ['a hillside suite with its own heated pool', 320]},
       daily: {food: 60, activities: 55, local: 25},
-      arrive: 'Down the bougainvillea street to the harbour for sunset.',
+      arrive: 'Down the bougainvillea street to the fishing boats in the harbour.',
       free: 'Terrace, book, the Greek island across the water.',
       days: [
         {title: 'The sunken city', am: 'Drive to Üçağız, a small boat over Kekova’s drowned walls if the sea is calm', pm: 'Castle village of Kaleköy, lunch on a jetty', eve: 'Meze in the old lanes', level: 3, suits: ['scenic', 'culture', 'unique', 'nature']},
@@ -140,7 +140,7 @@ export default {
       stays: {comfort: ['a pension in the old town', 75], character: ['an Ottoman house hotel with a courtyard', 145], luxury: ['a clifftop resort with a spa', 400]},
       daily: {food: 60, activities: 60, local: 20},
       arrive: 'Through Hadrian’s Gate and down to the old harbour.',
-      free: 'Courtyard breakfast under orange trees, a hammam.',
+      free: 'Courtyard breakfast, glass after glass of tea, a hammam.',
       days: [
         {title: 'Inside the walls', am: 'Kaleiçi’s lanes and the harbour', pm: 'The archaeology museum’s hall of gods', eve: 'Dinner on the cliff edge', level: 2, suits: ['neighbourhoods', 'culture', 'food', 'together']},
         {title: 'Theatres and falls', am: 'Aspendos, the best-kept Roman theatre anywhere, and Perge', pm: 'Düden falls dropping into the sea', eve: 'Hammam, then a bar in the old town', level: 3, suits: ['culture', 'scenic', 'wellness', 'nightlife']}

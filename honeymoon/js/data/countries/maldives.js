@@ -29,7 +29,7 @@ export default {
       stays: {comfort: ['a beach room on a small resort island', 330], character: ['a villa on stilts over the lagoon', 560], luxury: ['an overwater villa with its own pool and a butler', 1500]},
       daily: {food: 140, activities: 90, local: 0},
       arrive: 'Off the plane, onto a boat, into the lagoon before lunch.',
-      free: 'From the deck into the water and back, all day.',
+      free: 'From the sand into the water and back, all day.',
       days: [
         {title: 'The house reef', am: 'Snorkel the reef edge with the resort’s marine biologist', pm: 'Shade, book, lagoon', eve: 'Dinner on the sand', level: 2, suits: ['nature', 'outdoors', 'together']},
         {title: 'Out by dhoni', am: 'A first dive, or snorkel with turtles on an outer reef', pm: 'A treatment for two over the water', eve: 'Sunset cruise looking for dolphins', level: 3, suits: ['adventure', 'wellness', 'scenic', 'nature']},

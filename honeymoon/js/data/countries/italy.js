@@ -121,7 +121,7 @@ export default {
       stays: {comfort: ['a small hotel off the main street', 120], character: ['a villa with a terrace facing Etna', 220], luxury: ['a former convent turned grand hotel', 700]},
       daily: {food: 90, activities: 50, local: 25},
       arrive: 'Almond granita and brioche, then the view from the square.',
-      free: 'A terrace, a book, the volcano smoking.',
+      free: 'A terrace, a book, the sea below.',
       days: [
         {title: 'Up the volcano', am: 'Jeep and a guided walk on Etna’s craters, in snow', pm: 'Lunch and a tasting at a winery on the slopes', eve: 'Pasta alla Norma', level: 4, suits: ['adventure', 'nature', 'outdoors', 'food']},
         {title: 'The theatre and the town', am: 'Greek theatre before the tour groups', pm: 'Public gardens, ceramics and cannoli', eve: 'Aperitivo over the bay', level: 2, suits: ['culture', 'scenic', 'shopping', 'together']},
@@ -139,7 +139,7 @@ export default {
       stayBest: {view: 0.85, character: 0.9, resort: 0.4, pool: 0.2, privateBath: 0.3},
       stays: {comfort: ['a guesthouse in the old lanes', 110], character: ['a balcony room in a baroque palazzo', 190], luxury: ['a seafront hotel on the island’s edge', 420]},
       daily: {food: 85, activities: 35, local: 15},
-      arrive: 'The cathedral square at dusk, when the stone goes pink.',
+      arrive: 'The cathedral square after dark, when the stone glows.',
       free: 'Market breakfast, the sea wall, a siesta.',
       days: [
         {title: 'The island on foot', am: 'The market: a sandwich built in front of you', pm: 'The cathedral made from a Greek temple, then the sea wall', eve: 'Dinner in the old Jewish quarter', level: 2, suits: ['food', 'neighbourhoods', 'culture', 'together']},
@@ -158,8 +158,8 @@ export default {
       stayBest: {view: 1, character: 0.85, resort: 0.85, pool: 0.8, privateBath: 0.5},
       stays: {comfort: ['a family guesthouse in Ortisei', 220], character: ['a wood-panelled hotel with a spa', 380], luxury: ['a mountain spa hotel with dinner included', 900]},
       daily: {food: 90, activities: 150, local: 15},
-      arrive: 'Hot chocolate, then the peaks turning pink at sunset.',
-      free: 'Sauna, heated outdoor pool, snow falling on your hair.',
+      arrive: 'Hot chocolate, then the sky turning pink over the peaks.',
+      free: 'A snowy walk to the little church, then the heated outdoor pool.',
       days: [
         {title: 'First day on snow', am: 'A lesson for two on the gentle slopes of Alpe di Siusi', pm: 'Lunch in the sun at a mountain hut', eve: 'Spa, then dumplings', level: 4, suits: ['adventure', 'outdoors', 'nature', 'unique']},
         {title: 'No skis needed', am: 'Cable car to Seceda for the ridge view', pm: 'Winter walking path or a horse sleigh across the meadow', eve: 'Dinner in a wood-panelled room', level: 2, suits: ['scenic', 'nature', 'together']},

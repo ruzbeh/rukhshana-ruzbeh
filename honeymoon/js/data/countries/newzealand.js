@@ -48,7 +48,7 @@ export default {
       stays: {comfort: ['a motel suite a street back from the lake', 150], character: ['a lodge among vines above the water', 270], luxury: ['a high-country retreat with its own outdoor bath', 650]},
       daily: {food: 95, activities: 80, local: 65},
       arrive: 'Down to the lake with fish and chips for the sunset.',
-      free: 'Kayak if it is calm, bookshop if it is not.',
+      free: 'Kayak if it is calm, watch the sails if it is not.',
       days: [
         {title: 'Into the Matukituki', am: 'Drive the valley to Rob Roy glacier track', pm: 'Walk up through beech to the ice view', eve: 'Pizza and local wine', level: 4, suits: ['outdoors', 'nature', 'scenic', 'adventure']},
         {title: 'Lake day', am: 'Paddle or boat to Mou Waho island', pm: 'Vineyard lunch above the lake', eve: 'The little cinema with sofas and warm cookies', level: 2, suits: ['together', 'nature', 'food', 'unique']},
@@ -141,7 +141,7 @@ export default {
       stayBest: {view: 0.95, character: 0.85, resort: 0.6, pool: 0.65, privateBath: 0.7},
       stays: {comfort: ['a studio above Oneroa beach', 170], character: ['a cottage among the vines', 320], luxury: ['a clifftop lodge with its own plunge pool', 820]},
       daily: {food: 120, activities: 90, local: 40},
-      arrive: 'A glass of something local as the ferry lights cross the gulf.',
+      arrive: 'The ferry out as the sun drops, then a glass of something local.',
       free: 'Beach in the morning, vineyard lunch that lasts until four.',
       days: [
         {title: 'Three cellar doors', am: 'Swim or stroll at Oneroa', pm: 'A driver takes you between hilltop vineyards', eve: 'Sunset dinner looking back at the city', level: 1, suits: ['food', 'together', 'scenic']},

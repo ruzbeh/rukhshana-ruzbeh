@@ -28,7 +28,7 @@ export default {
       stayBest: {view: 1, character: 0.95, resort: 0.95, pool: 1, privateBath: 0.85},
       stays: {comfort: ['a family compound guesthouse with a pool', 55], character: ['a villa among the rice fields', 140], luxury: ['a pool villa above the river gorge', 480]},
       daily: {food: 40, activities: 35, local: 15},
-      arrive: 'A flower bath, then dinner looking over the rice.',
+      arrive: 'Petals on the path, a flower bath, then dinner looking over the rice.',
       free: 'Pool, a massage, a walk when the rain stops.',
       days: [
         {title: 'The ridge at dawn', am: 'Walk the Campuhan ridge before breakfast', pm: 'A long spa afternoon while it rains', eve: 'Legong dance at the palace', level: 2, suits: ['outdoors', 'wellness', 'culture', 'together']},
@@ -48,7 +48,7 @@ export default {
       stayBest: {view: 1, character: 0.9, resort: 0.55, pool: 0.95, privateBath: 0.6},
       stays: {comfort: ['a homestay in the rice', 45], character: ['a bamboo villa with a valley view', 110], luxury: ['a pool villa facing the volcano', 280]},
       daily: {food: 30, activities: 25, local: 12},
-      arrive: 'Tea on the terrace while the rain crosses the valley.',
+      arrive: 'Tea on the terrace, palms and green fields all the way to the hills.',
       free: 'Watch the weather come and go from the pool.',
       days: [
         {title: 'Through the terraces', am: 'A guided walk across the rice and the river, with Agung clear', pm: 'Pool and a massage', eve: 'Dinner at the lodge', level: 3, suits: ['nature', 'outdoors', 'scenic', 'together']},

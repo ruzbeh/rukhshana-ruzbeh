@@ -67,7 +67,7 @@ export default {
       stays: {comfort: ['a guesthouse near the tomb park', 70], character: ['a hanok with a heated floor and a courtyard', 150], luxury: ['a lakeside resort at Bomun', 300]},
       daily: {food: 50, activities: 25, local: 18},
       arrive: 'Walk among the tomb mounds as the light goes gold.',
-      free: 'Bicycles, a bakery, and a bench by the tombs.',
+      free: 'Bicycles, a bakery, and a window seat facing the tombs.',
       days: [
         {title: 'Tombs by bicycle', am: 'Daereungwon and the old observatory', pm: 'Hwangnidan-gil’s hanok cafés', eve: 'Woljeong bridge and Donggung pond lit up', level: 2, suits: ['culture', 'neighbourhoods', 'together', 'scenic']},
         {title: 'Bulguksa and the grotto', am: 'Bulguksa temple early', pm: 'Seokguram’s stone Buddha, then the woods', eve: 'A long set dinner of small dishes', level: 3, suits: ['culture', 'nature', 'unique', 'food']},
@@ -106,7 +106,7 @@ export default {
       stays: {comfort: ['a simple hanok room with floor bedding', 65], character: ['a century-old hanok with its own courtyard', 125], luxury: ['a restored scholar’s house, breakfast brought to the room', 230]},
       daily: {food: 50, activities: 22, local: 8},
       arrive: 'Shoes off, floor warm, then out for bibimbap.',
-      free: 'Tea house to tea house.',
+      free: 'Tea house to tea house, past wooden gates and old pines.',
       days: [
         {title: 'The hanok village', am: 'Gyeonggijeon shrine and the bamboo behind it', pm: 'Make paper or rice wine with a local family', eve: 'A table covered in small dishes', level: 2, suits: ['culture', 'food', 'unique', 'neighbourhoods']},
         {title: 'Eat like Jeonju', am: 'Bean-sprout soup at Nambu market', pm: 'Jaman mural lanes and the hilltop pavilion', eve: 'Makgeolli alley, where the dishes keep coming', level: 2, suits: ['food', 'neighbourhoods', 'nightlife', 'together']}
@@ -123,7 +123,7 @@ export default {
       stayBest: {view: 0.9, character: 0.5, resort: 0.65, pool: 0.5, privateBath: 0.6},
       stays: {comfort: ['a sea-view room near the harbour', 80], character: ['a small hotel facing the peaks', 150], luxury: ['a hot spring resort under Ulsanbawi', 300]},
       daily: {food: 50, activities: 20, local: 25},
-      arrive: 'Harbour at dusk, then something hot from the market.',
+      arrive: 'City lights on the water, then something hot from the market.',
       free: 'Hot spring, sea view, repeat.',
       days: [
         {title: 'Ulsanbawi', am: 'Up the long staircase to the rock wall, in snow grips if needed', pm: 'Hot spring soak at Cheoksan', eve: 'Fried chicken and squid from the central market', level: 4, suits: ['outdoors', 'adventure', 'scenic', 'wellness']},

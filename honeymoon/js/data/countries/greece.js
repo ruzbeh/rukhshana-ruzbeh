@@ -105,7 +105,7 @@ export default {
       stays: {comfort: ['a guesthouse in Kastraki under the cliffs', 85], character: ['a stone inn with the rocks at the window', 150], luxury: ['a suite with a fireplace and a rock view', 300]},
       daily: {food: 60, activities: 40, local: 20},
       arrive: 'Drive up to the sunset rock before you even unpack.',
-      free: 'The village square, wood smoke, the rocks changing colour.',
+      free: 'Wood smoke, the rocks changing colour, the town lights coming on.',
       days: [
         {title: 'Up to the monasteries', am: 'Great Meteoron and Varlaam, with the steps that go with them', pm: 'Village lunch, then a smaller monastery', eve: 'Sunset from the viewing rocks', level: 3, suits: ['culture', 'scenic', 'unique']},
         {title: 'The old monks’ paths', am: 'Guided walk on the footpaths between the pillars', pm: 'Hermit caves and a ruined monastery', eve: 'Grilled things and local red by the fire', level: 4, suits: ['outdoors', 'nature', 'adventure', 'together']}

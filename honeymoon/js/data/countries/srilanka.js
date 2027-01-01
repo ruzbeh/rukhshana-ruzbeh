@@ -23,7 +23,7 @@ export default {
       stayBest: {view: 0.9, character: 0.85, resort: 0.7, pool: 0.9, privateBath: 0.5},
       stays: {comfort: ['a garden guesthouse with a pool', 60], character: ['a cottage looking at the rock', 140], luxury: ['a water villa with its own plunge pool', 380]},
       daily: {food: 30, activities: 50, local: 30},
-      arrive: 'Pool first, then the rock turning orange from your terrace.',
+      arrive: 'Pool first, then a first look at the rock above the trees.',
       free: 'Pool, a village lunch on a banana leaf, an ayurvedic massage.',
       days: [
         {title: 'The rock at opening time', am: 'Up Sigiriya’s 1,200 steps before the heat', pm: 'Pool and a long rest', eve: 'Sunset from Pidurangala, the rock next door', level: 4, suits: ['culture', 'outdoors', 'scenic', 'unique']},
@@ -98,7 +98,7 @@ export default {
       stays: {comfort: ['a lodge by the lake at Tissamaharama', 75], character: ['a tented camp at the edge of the park', 230], luxury: ['a domed tent in the dunes by the sea', 650]},
       daily: {food: 30, activities: 125, local: 10},
       arrive: 'Lunch, the pool, then the first jeep out at three.',
-      free: 'The pool through the hot hours, birds on the lake at dusk.',
+      free: 'The pool through the hot hours, then the lake as the sky goes pink.',
       days: [
         {title: 'Leopard country', am: 'Into the park at first light, the busy central block', pm: 'Pool and a sleep', eve: 'Dinner outdoors by lantern', level: 3, suits: ['nature', 'adventure', 'unique']},
         {title: 'The quiet side', am: 'A second drive in a block with fewer jeeps', pm: 'Kataragama’s shrine at the evening offering', eve: 'Early night', level: 3, suits: ['nature', 'culture', 'adventure', 'together']}
