@@ -1,13 +1,13 @@
-import {openStore, isSessionId} from './session.js?v=8';
-import {el, icon, toast, busy, problemText} from './ui/dom.js?v=8';
-import {questionScreen, reviewScreen, nextToAnswer, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=8';
-import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=8';
-import {resultsScreen} from './ui/results.js?v=8';
-import {tripScreen} from './ui/trip.js?v=8';
-import {versionsScreen} from './ui/past.js?v=8';
-import {moreScreen} from './ui/more.js?v=8';
-import {againScreen} from './ui/again.js?v=8';
-import {PEOPLE, partnerOf} from './data/scales.js?v=8';
+import {openStore, isSessionId} from './session.js?v=9';
+import {el, icon, toast, busy, problemText} from './ui/dom.js?v=9';
+import {questionScreen, reviewScreen, nextToAnswer, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=9';
+import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=9';
+import {resultsScreen} from './ui/results.js?v=9';
+import {tripScreen} from './ui/trip.js?v=9';
+import {versionsScreen} from './ui/past.js?v=9';
+import {moreScreen} from './ui/more.js?v=9';
+import {againScreen} from './ui/again.js?v=9';
+import {PEOPLE, partnerOf} from './data/scales.js?v=9';
 
 const CHECK_PARTNER_EVERY_MS = 45000;
 const stage = document.getElementById('app');
@@ -65,7 +65,7 @@ const SCREENS = {
   trip: () => tripScreen({store, go, topBar}),
   results: () => resultsScreen({store, go, topBar}),
   again: () => againScreen({store, go, topBar}),
-  versions: () => versionsScreen({store, go, topBar, at: route.id}),
+  versions: () => versionsScreen({store, go, topBar, at: route.id, wanted: route.trip}),
   more: () => moreScreen({store, go, topBar}) || tripScreen({store, go, topBar}),
   problem: () => problemScreen({error: route.error, retry: start, startOver: () => {
     store.use(null);
@@ -87,7 +87,7 @@ function render({keepScroll = false} = {}) {
 
 function go(next, {replace = false} = {}) {
   route = next;
-  const kept = {name: next.name, id: next.id, person: next.person, reviewing: next.reviewing};
+  const kept = {name: next.name, id: next.id, person: next.person, reviewing: next.reviewing, trip: next.trip};
   history[replace ? 'replaceState' : 'pushState'](kept, '', addressFor(store.session));
   render();
 }

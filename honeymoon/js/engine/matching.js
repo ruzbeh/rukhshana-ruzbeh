@@ -1,6 +1,7 @@
-import {ROUTES} from '../data/routes.js?v=8';
-import {EXPERIENCES, STAY_QUALITIES, SETTINGS} from '../data/scales.js?v=8';
-import {planRoute, costOf, effortOf, restShareFor, nightLimits, weatherAt, crowdAt, isOffered, STAY_LEVELS} from './planner.js?v=8';
+import {ROUTES} from '../data/routes.js?v=9';
+import {OFFERED} from '../data/destinations.js?v=9';
+import {EXPERIENCES, STAY_QUALITIES, SETTINGS} from '../data/scales.js?v=9';
+import {planRoute, costOf, effortOf, restShareFor, nightLimits, weatherAt, crowdAt, countryOf, STAY_LEVELS} from './planner.js?v=9';
 
 /*
  * How a route is judged, in order:
@@ -355,7 +356,7 @@ export function bestVersion(route, profiles, fixed = {}) {
   return winner;
 }
 
-export const rankRoutes = (profiles, fixedByRoute = {}) => ROUTES.filter(isOffered).map(route => bestVersion(route, profiles, fixedByRoute[route.id])).sort(compareMatches);
+export const rankRoutes = (profiles, fixedByRoute = {}, countries = OFFERED) => ROUTES.filter(route => countries.includes(countryOf(route))).map(route => bestVersion(route, profiles, fixedByRoute[route.id])).sort(compareMatches);
 
 // The five to show. If one country fills all five, the best route from any other country takes the last place, provided it breaks no more essentials.
 export function topFive(ranked) {

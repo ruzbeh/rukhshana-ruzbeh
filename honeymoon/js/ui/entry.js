@@ -1,8 +1,8 @@
-import {el, button, words, svg, busy, problemText, icon} from './dom.js?v=8';
-import {PEOPLE, PEOPLE_IDS, NAME_LIMIT, partnerOf} from '../data/scales.js?v=8';
-import {copyText, privateLink, openWhatsApp, inviteText, nudgeText, friendsText} from './share.js?v=8';
-import {setTimeOfDay} from './questionnaire.js?v=8';
-import {tripsSoFar} from './trip.js?v=8';
+import {el, button, words, svg, busy, problemText, icon} from './dom.js?v=9';
+import {PEOPLE, PEOPLE_IDS, NAME_LIMIT, partnerOf} from '../data/scales.js?v=9';
+import {copyText, privateLink, openWhatsApp, inviteText, nudgeText, friendsText} from './share.js?v=9';
+import {setTimeOfDay} from './questionnaire.js?v=9';
+import {tripsSoFar} from './trip.js?v=9';
 
 export const mark = () => svg('svg', {class: 'mark', viewBox: '0 0 64 40', 'aria-hidden': 'true'},
   svg('circle', {cx: 24, cy: 20, r: 17, class: 'mark-one'}), svg('circle', {cx: 41, cy: 20, r: 17, class: 'mark-two'}));

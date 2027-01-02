@@ -1,4 +1,4 @@
-import {EXPERIENCES, importanceOf} from '../data/scales.js?v=8';
+import {EXPERIENCES, importanceOf} from '../data/scales.js?v=9';
 
 const setLevel = (preferences, id, level) => {
   const {weight, enthusiasm} = importanceOf(level);

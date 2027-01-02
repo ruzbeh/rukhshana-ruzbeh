@@ -1,8 +1,8 @@
-import {EXPERIENCES, PEOPLE} from '../data/scales.js?v=8';
-import {WINDOWS} from '../data/estimates.js?v=8';
-import {sharedInterests, experienceStrength, stayStrength, personBand, hasSaidEnough, COMPONENT_LABELS} from './matching.js?v=8';
-import {weatherAt, COST_LABELS, STAY_LEVELS} from './planner.js?v=8';
-import {listOf, sentenceCase, rupeeRange, nightsText, hoursText, lowerFirst} from './format.js?v=8';
+import {EXPERIENCES, PEOPLE} from '../data/scales.js?v=9';
+import {WINDOWS} from '../data/estimates.js?v=9';
+import {sharedInterests, experienceStrength, stayStrength, personBand, hasSaidEnough, COMPONENT_LABELS} from './matching.js?v=9';
+import {weatherAt, COST_LABELS, STAY_LEVELS} from './planner.js?v=9';
+import {listOf, sentenceCase, rupeeRange, nightsText, hoursText, lowerFirst} from './format.js?v=9';
 
 export const stopNames = plan => plan.stops.map(({place}) => place.name).filter((name, index, all) => all.indexOf(name) === index);
 export const placeLine = plan => plan.stops.map(({place}) => place.name).join(' · ');

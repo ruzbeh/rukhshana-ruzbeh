@@ -1,9 +1,9 @@
-import {EXPERIENCES, STAY_QUALITIES, SETTINGS, PEOPLE, importanceOf} from '../data/scales.js?v=8';
-import {questionById, optionsOf} from '../data/questions.js?v=8';
-import {BRIDGES} from '../data/bridges.js?v=8';
-import {WINDOWS} from '../data/estimates.js?v=8';
-import {sharedInterests} from './matching.js?v=8';
-import {listOf, rupees, sentenceCase} from './format.js?v=8';
+import {EXPERIENCES, STAY_QUALITIES, SETTINGS, PEOPLE, importanceOf} from '../data/scales.js?v=9';
+import {questionById, optionsOf} from '../data/questions.js?v=9';
+import {BRIDGES} from '../data/bridges.js?v=9';
+import {WINDOWS} from '../data/estimates.js?v=9';
+import {sharedInterests} from './matching.js?v=9';
+import {listOf, rupees, sentenceCase} from './format.js?v=9';
 
 const nameOf = profile => PEOPLE[profile.person].name;
 const mean = values => values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;

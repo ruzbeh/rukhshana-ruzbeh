@@ -1,36 +1,36 @@
-import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=8';
-import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=8';
-import {itinerary} from './itinerary.js?v=8';
-import {setTimeOfDay} from './questionnaire.js?v=8';
-import {unsentBox} from './again.js?v=8';
-import {copyText, openWhatsApp} from './share.js?v=8';
-import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=8';
-import {COUNTRIES} from '../data/destinations.js?v=8';
-import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=8';
-import {plainAnswers} from '../engine/answers.js?v=8';
-import {buildProfile} from '../engine/profile.js?v=8';
-import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=8';
-import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=8';
-import {questionsWorthAsking} from '../engine/discovery.js?v=8';
-import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=8';
-import {listOf, sentenceCase} from '../engine/format.js?v=8';
+import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=9';
+import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=9';
+import {itinerary} from './itinerary.js?v=9';
+import {setTimeOfDay} from './questionnaire.js?v=9';
+import {unsentBox} from './again.js?v=9';
+import {copyText, openWhatsApp} from './share.js?v=9';
+import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=9';
+import {COUNTRIES} from '../data/destinations.js?v=9';
+import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=9';
+import {plainAnswers} from '../engine/answers.js?v=9';
+import {buildProfile} from '../engine/profile.js?v=9';
+import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=9';
+import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=9';
+import {questionsWorthAsking} from '../engine/discovery.js?v=9';
+import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=9';
+import {listOf, sentenceCase} from '../engine/format.js?v=9';
 
 const MOST_ROUNDS = 3;
 
 const followUpsOf = (person, rounds) => rounds.filter(round => round.answers)
   .flatMap(round => round.questions.map((question, index) => ({question, option: round.answers[person][index]})));
 
-export function readTogether(shared) {
+export function readTogether(shared, countries) {
   const profilesAfter = rounds => PEOPLE_IDS.map(person => buildProfile(person, plainAnswers(shared.answers[person]), followUpsOf(person, rounds)));
   const profiles = profilesAfter(shared.rounds);
-  const ranked = rankRoutes(profiles);
+  const ranked = rankRoutes(profiles, {}, countries);
   const finished = shared.rounds.filter(round => round.answers);
-  const before = finished.length ? rankRoutes(profilesAfter(finished.slice(0, -1))) : null;
   const said = {
     answers: Object.fromEntries(PEOPLE_IDS.map(person => [person, plainAnswers(shared.answers[person])])),
     followUps: Object.fromEntries(PEOPLE_IDS.map(person => [person, followUpsOf(person, shared.rounds)]))
   };
-  return {profiles, ranked, five: topFive(ranked), lean: countryLean(ranked), before, said, waiting: shared.rounds.find(round => !round.answers) || null};
+  return {profiles, ranked, five: topFive(ranked), lean: countryLean(ranked), said, waiting: shared.rounds.find(round => !round.answers) || null,
+    get before() { return finished.length ? rankRoutes(profilesAfter(finished.slice(0, -1)), {}, countries) : null; }};
 }
 
 const section = (id, title, intro, ...content) => el('section', {class: 'part', id}, el('h2', {tabindex: -1}, title), intro ? el('p', {class: 'part-intro'}, intro) : null, ...content);
