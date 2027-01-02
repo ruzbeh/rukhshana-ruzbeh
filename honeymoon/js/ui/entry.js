@@ -1,8 +1,9 @@
-import {el, button, words, svg, busy, problemText, icon} from './dom.js?v=9';
-import {PEOPLE, PEOPLE_IDS, NAME_LIMIT, partnerOf} from '../data/scales.js?v=9';
-import {copyText, privateLink, openWhatsApp, inviteText, nudgeText, friendsText} from './share.js?v=9';
-import {setTimeOfDay} from './questionnaire.js?v=9';
-import {tripsSoFar} from './trip.js?v=9';
+import {el, button, words, svg, busy, problemText, icon} from './dom.js?v=10';
+import {PEOPLE, PEOPLE_IDS, NAME_LIMIT, partnerOf} from '../data/scales.js?v=10';
+import {copyText, privateLink, openWhatsApp, inviteText, nudgeText, friendsText} from './share.js?v=10';
+import {setTimeOfDay} from './questionnaire.js?v=10';
+import {tripsSoFar} from './trip.js?v=10';
+import {roundForMe} from './more.js?v=10';
 
 export const mark = () => svg('svg', {class: 'mark', viewBox: '0 0 64 40', 'aria-hidden': 'true'},
   svg('circle', {cx: 24, cy: 20, r: 17, class: 'mark-one'}), svg('circle', {cx: 41, cy: 20, r: 17, class: 'mark-two'}));
@@ -204,10 +205,12 @@ export function openMenu({store, go, lock, afterReset, notify}) {
         button('Cancel', () => sheet.close())), problem);
   };
 
+  const waitingForMe = roundForMe(store);
   body.append(...[
     store.shared ? item('Our trip', leaveTo({name: 'trip'})) : null,
     store.shared ? item('How it was worked out', leaveTo({name: 'results'})) : null,
     tripsSoFar(store.shared).length > 1 ? item('Our trips so far', leaveTo({name: 'versions'})) : null,
+    store.shared ? item(waitingForMe ? `Extra questions (${waitingForMe.questions.length} for you)` : 'Extra questions', leaveTo({name: waitingForMe ? 'more' : 'extras'})) : null,
     item('Look over my answers', leaveTo({name: 'review'})),
     store.shared ? item('Answer the questions again', leaveTo({name: 'again'})) : null,
     item('Copy private link', () => { copyText(privateLink(store.session), 'Private link copied'); sheet.close(); }),

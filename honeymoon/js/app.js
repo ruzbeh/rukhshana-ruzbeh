@@ -1,13 +1,13 @@
-import {openStore, isSessionId} from './session.js?v=9';
-import {el, icon, toast, busy, problemText} from './ui/dom.js?v=9';
-import {questionScreen, reviewScreen, nextToAnswer, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=9';
-import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=9';
-import {resultsScreen} from './ui/results.js?v=9';
-import {tripScreen} from './ui/trip.js?v=9';
-import {versionsScreen} from './ui/past.js?v=9';
-import {moreScreen} from './ui/more.js?v=9';
-import {againScreen} from './ui/again.js?v=9';
-import {PEOPLE, partnerOf} from './data/scales.js?v=9';
+import {openStore, isSessionId} from './session.js?v=10';
+import {el, icon, toast, busy, problemText} from './ui/dom.js?v=10';
+import {questionScreen, reviewScreen, nextToAnswer, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=10';
+import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=10';
+import {resultsScreen} from './ui/results.js?v=10';
+import {tripScreen} from './ui/trip.js?v=10';
+import {versionsScreen} from './ui/past.js?v=10';
+import {moreScreen, extrasScreen} from './ui/more.js?v=10';
+import {againScreen} from './ui/again.js?v=10';
+import {PEOPLE, partnerOf} from './data/scales.js?v=10';
 
 const CHECK_PARTNER_EVERY_MS = 45000;
 const stage = document.getElementById('app');
@@ -66,6 +66,7 @@ const SCREENS = {
   results: () => resultsScreen({store, go, topBar}),
   again: () => againScreen({store, go, topBar}),
   versions: () => versionsScreen({store, go, topBar, at: route.id, wanted: route.trip}),
+  extras: () => extrasScreen({store, go, topBar}),
   more: () => moreScreen({store, go, topBar}) || tripScreen({store, go, topBar}),
   problem: () => problemScreen({error: route.error, retry: start, startOver: () => {
     store.use(null);
@@ -137,7 +138,7 @@ async function refresh() {
       go({name: 'trip'}, {replace: true});
       toast(`${partner} has finished. Here’s where your answers lead.`);
     } else if (before.status !== JSON.stringify(store.status)) render({keepScroll: true});
-  } else if (['results', 'trip'].includes(route.name) && before.shared !== sharedState()) {
+  } else if (['results', 'trip', 'extras'].includes(route.name) && before.shared !== sharedState()) {
     render({keepScroll: true});
     toast(`${partner} added something, so this has been updated.`);
   } else if (route.name === 'trip' && before.yes !== yesState()) render({keepScroll: true});
@@ -162,13 +163,13 @@ async function start() {
   }
 }
 
-const NEEDS_PERSON = ['intro', 'question', 'review', 'waiting', 'trip', 'results', 'more', 'versions', 'again'];
+const NEEDS_PERSON = ['intro', 'question', 'review', 'waiting', 'trip', 'results', 'more', 'extras', 'versions', 'again'];
 window.addEventListener('popstate', event => {
   if (sessionInLink() && sessionInLink() !== store.session) return start();
   const next = event.state;
   if (!next || (NEEDS_PERSON.includes(next.name) && !store.token)) return start();
   if (['pin', 'who', 'welcome'].includes(next.name) && store.token) route = home();
-  else if (['trip', 'results', 'more', 'versions', 'again'].includes(next.name) && !store.shared) route = home();
+  else if (['trip', 'results', 'more', 'extras', 'versions', 'again'].includes(next.name) && !store.shared) route = home();
   else route = next;
   return render();
 });

@@ -1,8 +1,8 @@
-import {el, icon, svg} from './dom.js?v=9';
-import {SCALES} from '../data/scales.js?v=9';
-import {optionsOf} from '../data/questions.js?v=9';
-import {toggleOption} from '../engine/answers.js?v=9';
-import {sceneOf} from './scenes.js?v=9';
+import {el, icon, svg} from './dom.js?v=10';
+import {SCALES} from '../data/scales.js?v=10';
+import {optionsOf} from '../data/questions.js?v=10';
+import {toggleOption} from '../engine/answers.js?v=10';
+import {sceneOf} from './scenes.js?v=10';
 
 const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five'];
 

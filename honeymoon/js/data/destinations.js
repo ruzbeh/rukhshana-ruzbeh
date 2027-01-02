@@ -1,6 +1,6 @@
-import {JAPAN} from './destinations-japan.js?v=9';
-import {VIETNAM} from './destinations-vietnam.js?v=9';
-import {MORE_COUNTRIES} from './countries/index.js?v=9';
+import {JAPAN} from './destinations-japan.js?v=10';
+import {VIETNAM} from './destinations-vietnam.js?v=10';
+import {MORE_COUNTRIES} from './countries/index.js?v=10';
 
 // The only countries the planner suggests. The rest stay loaded so a trip seen before this list changed can still be opened.
 export const OFFERED = ['japan', 'vietnam', 'taiwan'];

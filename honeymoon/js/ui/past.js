@@ -1,13 +1,13 @@
-import {el, button, icon} from './dom.js?v=9';
-import {setTimeOfDay, differencesBetween} from './questionnaire.js?v=9';
-import {tripThen, tripsSoFar, offeredCountries, pastTripScreen} from './trip.js?v=9';
-import {PEOPLE} from '../data/scales.js?v=9';
-import {COUNTRIES, DESTINATIONS} from '../data/destinations.js?v=9';
-import {ROUTES} from '../data/routes.js?v=9';
-import {countryOf} from '../engine/planner.js?v=9';
-import {dayText, timeText} from '../engine/history.js?v=9';
-import {placeLine} from '../engine/explain.js?v=9';
-import {rupees, nightsText, listOf} from '../engine/format.js?v=9';
+import {el, button, icon} from './dom.js?v=10';
+import {setTimeOfDay, differencesBetween} from './questionnaire.js?v=10';
+import {tripThen, tripsSoFar, offeredCountries, pastTripScreen} from './trip.js?v=10';
+import {PEOPLE} from '../data/scales.js?v=10';
+import {COUNTRIES, DESTINATIONS} from '../data/destinations.js?v=10';
+import {ROUTES} from '../data/routes.js?v=10';
+import {countryOf} from '../engine/planner.js?v=10';
+import {dayText, timeText} from '../engine/history.js?v=10';
+import {placeLine} from '../engine/explain.js?v=10';
+import {rupees, nightsText, listOf} from '../engine/format.js?v=10';
 
 function whyItMoved({movedBy, first, changedBy, rounds, shared}, before) {
   if (movedBy === 'fewerCountries') return `Same answers. The planner now looks only at ${offeredCountries()}`;

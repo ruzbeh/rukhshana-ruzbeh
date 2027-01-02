@@ -1,15 +1,27 @@
-import {el, button, busy, problemText} from './dom.js?v=9';
-import {inputFor} from './inputs.js?v=9';
-import {skyline, setTimeOfDay} from './questionnaire.js?v=9';
-import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=9';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=9';
-import {hasScene} from './scenes.js?v=9';
+import {el, button, busy, problemText} from './dom.js?v=10';
+import {inputFor} from './inputs.js?v=10';
+import {skyline, setTimeOfDay} from './questionnaire.js?v=10';
+import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=10';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=10';
+import {hasScene} from './scenes.js?v=10';
+import {readTogether, moreQuestionsBox} from './results.js?v=10';
 
 const sceneNameFor = (kind, option) => hasScene(`${kind}.${option}`) ? `${kind}.${option}` : null;
 
+export const roundForMe = store => store.shared?.rounds.find(({answers, mine}) => !answers && !mine);
+
+export function extrasScreen({store, go, topBar}) {
+  setTimeOfDay(1);
+  return el('div', {class: 'screen screen-review'}, topBar({title: 'Extra questions', detail: ''}), el('main', {class: 'review'},
+    el('h1', {class: 'ask', tabindex: -1}, 'A few more, when trips are close.'),
+    el('p', {class: 'hint'}, 'You each answer on your own phone. Your trip updates once you’ve both sent.'),
+    moreQuestionsBox({together: readTogether(store.shared), store, go, sayWhenNone: true}),
+    el('div', {class: 'review-send'}, button('Back to our trip', () => go({name: 'trip'}), {kind: 'soft', iconName: 'back'}))));
+}
+
 export function moreScreen({store, go, topBar}) {
   setTimeOfDay(1);
-  const round = store.shared.rounds.find(({answers, mine}) => !answers && !mine);
+  const round = roundForMe(store);
   const partner = PEOPLE[partnerOf(store.person)].name;
   const given = {};
   const holder = el('div', {class: 'screen screen-question'});
@@ -32,7 +44,7 @@ export function moreScreen({store, go, topBar}) {
       topBar({title: 'A little more', detail: `${index + 1} of ${round.questions.length}`}), skyline((index + 0.5) / round.questions.length),
       el('main', {class: 'question'}, el('h1', {class: 'ask', id: 'ask', tabindex: -1}, isKnownFollowUp(question) ? askOf(question) : 'This question is no longer used.'),
         el('p', {class: 'hint'}, `${partner} answers the same ones. Neither of you sees the other’s until both are in.`), input, problem),
-      el('nav', {class: 'dock', 'aria-label': 'Move between questions'}, el('div', {class: 'dock-inner'}, button('Back', () => index ? show(index - 1) : go({name: 'results', part: 'routes'}), {iconName: 'back'}), forward)));
+      el('nav', {class: 'dock', 'aria-label': 'Move between questions'}, el('div', {class: 'dock-inner'}, button('Back', () => index ? show(index - 1) : go({name: 'extras'}), {iconName: 'back'}), forward)));
     if (index) holder.querySelector('h1').focus({preventScroll: true});
     window.scrollTo(0, 0);
   };

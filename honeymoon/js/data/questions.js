@@ -1,4 +1,4 @@
-import {EXPERIENCES, STAY_QUALITIES, SETTINGS} from './scales.js?v=9';
+import {EXPERIENCES, STAY_QUALITIES, SETTINGS} from './scales.js?v=10';
 
 const rowsFrom = (source, ids) => ids.map(id => ({id, label: source[id].label}));
 const has = (answers, id, ...options) => {

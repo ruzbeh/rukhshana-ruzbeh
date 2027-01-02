@@ -1,7 +1,7 @@
-import {el, button, words, busy, toast, problemText} from './dom.js?v=9';
-import {setTimeOfDay, nextToAnswer} from './questionnaire.js?v=9';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=9';
-import {visibleQuestions, leftOpenSince} from '../engine/answers.js?v=9';
+import {el, button, words, busy, toast, problemText} from './dom.js?v=10';
+import {setTimeOfDay, nextToAnswer} from './questionnaire.js?v=10';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=10';
+import {visibleQuestions, leftOpenSince} from '../engine/answers.js?v=10';
 
 const isPartWay = store => leftOpenSince(store.sent(), store.settled()).length > 0;
 

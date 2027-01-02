@@ -1,10 +1,10 @@
-import {el, button, icon, svg, words} from './dom.js?v=9';
-import {inputFor} from './inputs.js?v=9';
-import {QUESTIONS, SECTIONS} from '../data/questions.js?v=9';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=9';
-import {visibleQuestions, isAnswered, leftOpenSince, describeAnswer, numberOf, settledAnswers, plainAnswers} from '../engine/answers.js?v=9';
-import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=9';
-import {earlierVersions, dayText, timeText} from '../engine/history.js?v=9';
+import {el, button, icon, svg, words} from './dom.js?v=10';
+import {inputFor} from './inputs.js?v=10';
+import {QUESTIONS, SECTIONS} from '../data/questions.js?v=10';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=10';
+import {visibleQuestions, isAnswered, leftOpenSince, describeAnswer, numberOf, settledAnswers, plainAnswers} from '../engine/answers.js?v=10';
+import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=10';
+import {earlierVersions, dayText, timeText} from '../engine/history.js?v=10';
 
 const SETTLE_MS = 320;
 export const FEWEST_ANSWERS = 8;

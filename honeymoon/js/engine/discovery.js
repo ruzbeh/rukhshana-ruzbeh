@@ -1,6 +1,6 @@
-import {EXPERIENCES} from '../data/scales.js?v=9';
-import {rankRoutes, isCloseCall, countryLean} from './matching.js?v=9';
-import {FOLLOW_UPS, applyFollowUps, followUpKey} from './followups.js?v=9';
+import {EXPERIENCES} from '../data/scales.js?v=10';
+import {rankRoutes, isCloseCall, countryLean} from './matching.js?v=10';
+import {FOLLOW_UPS, applyFollowUps, followUpKey} from './followups.js?v=10';
 
 export const MOST_QUESTIONS = 6;
 

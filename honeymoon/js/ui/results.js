@@ -1,19 +1,19 @@
-import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=9';
-import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=9';
-import {itinerary} from './itinerary.js?v=9';
-import {setTimeOfDay} from './questionnaire.js?v=9';
-import {unsentBox} from './again.js?v=9';
-import {copyText, openWhatsApp} from './share.js?v=9';
-import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=9';
-import {COUNTRIES} from '../data/destinations.js?v=9';
-import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=9';
-import {plainAnswers} from '../engine/answers.js?v=9';
-import {buildProfile} from '../engine/profile.js?v=9';
-import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=9';
-import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=9';
-import {questionsWorthAsking} from '../engine/discovery.js?v=9';
-import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=9';
-import {listOf, sentenceCase} from '../engine/format.js?v=9';
+import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=10';
+import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=10';
+import {itinerary} from './itinerary.js?v=10';
+import {setTimeOfDay} from './questionnaire.js?v=10';
+import {unsentBox} from './again.js?v=10';
+import {copyText, openWhatsApp} from './share.js?v=10';
+import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=10';
+import {COUNTRIES} from '../data/destinations.js?v=10';
+import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=10';
+import {plainAnswers} from '../engine/answers.js?v=10';
+import {buildProfile} from '../engine/profile.js?v=10';
+import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=10';
+import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=10';
+import {questionsWorthAsking} from '../engine/discovery.js?v=10';
+import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=10';
+import {listOf, sentenceCase} from '../engine/format.js?v=10';
 
 const MOST_ROUNDS = 3;
 
@@ -124,7 +124,7 @@ function changeText({before, ranked}) {
   return place === 0 ? `Your extra answers kept ${listOf(stopNames(now))} in first place.` : `Your extra answers moved ${listOf(stopNames(now))} from number ${place + 1} to first.`;
 }
 
-export function moreQuestionsBox({together, store, go}) {
+export function moreQuestionsBox({together, store, go, sayWhenNone = false}) {
   const partner = PEOPLE[partnerOf(store.person)].name;
   const holder = el('div', {class: 'more-questions no-print'});
   const {waiting, lean} = together;
@@ -135,11 +135,18 @@ export function moreQuestionsBox({together, store, go}) {
       : [el('h3', {}, `${count(waiting.questions.length)} for you`), el('p', {}, waiting.partnerDone ? `${partner} has already answered.` : 'You both answer the same ones, separately.'), button('Answer now', () => go({name: 'more'}), {kind: 'primary'})]));
     return holder;
   }
-  if (store.shared.rounds.length >= MOST_ROUNDS) return null;
+  const nothingToAsk = (title, text) => holder.append(el('h3', {}, title), el('p', {}, text));
+  if (store.shared.rounds.length >= MOST_ROUNDS) {
+    if (!sayWhenNone) return null;
+    nothingToAsk('You’ve both done all three rounds', 'There are no more after that. What you said in them still counts.');
+    return holder;
+  }
   setTimeout(() => {
     const questions = questionsWorthAsking(together.profiles, together.ranked, store.shared.rounds.flatMap(round => round.questions));
     if (!questions.length) {
-      if (lean.verdict === 'even') holder.append(el('p', {}, 'There’s nothing left to ask that would change the order. When two trips fit this evenly, either is a good choice.'));
+      const even = lean.verdict === 'even' ? 'There’s nothing left to ask that would change the order. When two trips fit this evenly, either is a good choice.' : null;
+      if (sayWhenNone) nothingToAsk('Nothing more to ask right now', even || 'No other question would change the order of your trips. If either of you changes an answer, new ones can come up here.');
+      else if (even) holder.append(el('p', {}, even));
       return;
     }
     holder.append(el('h3', {}, `${count(questions.length)} for you both`), el('p', {}, 'Quick picks, a few seconds each. You’d each answer on your own.'),
