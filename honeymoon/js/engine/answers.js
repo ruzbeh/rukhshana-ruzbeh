@@ -1,5 +1,5 @@
-import {QUESTIONS, optionsOf} from '../data/questions.js?v=6';
-import {SCALES} from '../data/scales.js?v=6';
+import {QUESTIONS, optionsOf} from '../data/questions.js?v=7';
+import {SCALES} from '../data/scales.js?v=7';
 
 export const visibleQuestions = answers => QUESTIONS.filter(question => !question.showIf || question.showIf(answers));
 

@@ -1,6 +1,6 @@
-import {ENDPOINT} from './config.js?v=6';
-import {useNames} from './data/scales.js?v=6';
-import {plainAnswers, settledAnswers, progressOf} from './engine/answers.js?v=6';
+import {ENDPOINT} from './config.js?v=7';
+import {useNames} from './data/scales.js?v=7';
+import {plainAnswers, settledAnswers, progressOf} from './engine/answers.js?v=7';
 
 const CURRENT = 'little-escape:current';
 const SAVE_AFTER_MS = 1200;

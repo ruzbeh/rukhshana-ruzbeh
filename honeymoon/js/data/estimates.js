@@ -1,4 +1,5 @@
-import {MORE_COUNTRIES} from './countries/index.js?v=6';
+import {MORE_COUNTRIES} from './countries/index.js?v=7';
+import {OFFERED} from './destinations.js?v=7';
 
 /*
  * Every price, rate and seasonal assumption in one place. These are planning estimates, not quotes.
@@ -62,7 +63,8 @@ MORE_COUNTRIES.forEach(({country, visaPerPerson, temperatureShift, flights, wind
   ESTIMATES.temperatureShift[country.id] = temperatureShift;
   Object.assign(FLIGHTS, flights);
   Object.entries(windowNotes).forEach(([window, note]) => { WINDOWS[window].note[country.id] = note; });
-  SOURCES.push(...sources);
   ENTRY[country.id] = entry;
+  if (!OFFERED.includes(country.id)) return;
+  SOURCES.push(...sources);
   CHECK_BEFORE_BOOKING.push(check);
 });

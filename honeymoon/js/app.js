@@ -1,12 +1,12 @@
-import {openStore, isSessionId} from './session.js?v=6';
-import {el, icon, toast, busy, problemText} from './ui/dom.js?v=6';
-import {questionScreen, reviewScreen, firstOpenQuestion, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=6';
-import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=6';
-import {resultsScreen} from './ui/results.js?v=6';
-import {tripScreen} from './ui/trip.js?v=6';
-import {versionsScreen} from './ui/past.js?v=6';
-import {moreScreen} from './ui/more.js?v=6';
-import {PEOPLE, partnerOf} from './data/scales.js?v=6';
+import {openStore, isSessionId} from './session.js?v=7';
+import {el, icon, toast, busy, problemText} from './ui/dom.js?v=7';
+import {questionScreen, reviewScreen, firstOpenQuestion, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=7';
+import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=7';
+import {resultsScreen} from './ui/results.js?v=7';
+import {tripScreen} from './ui/trip.js?v=7';
+import {versionsScreen} from './ui/past.js?v=7';
+import {moreScreen} from './ui/more.js?v=7';
+import {PEOPLE, partnerOf} from './data/scales.js?v=7';
 
 const CHECK_PARTNER_EVERY_MS = 45000;
 const stage = document.getElementById('app');

@@ -1,7 +1,7 @@
-import {DESTINATIONS, COUNTRIES} from '../data/destinations.js?v=6';
-import {LEGS, ARRIVALS, DEPARTURES} from '../data/routes.js?v=6';
-import {ESTIMATES, FLIGHTS} from '../data/estimates.js?v=6';
-import {hoursText} from './format.js?v=6';
+import {DESTINATIONS, COUNTRIES, OFFERED} from '../data/destinations.js?v=7';
+import {LEGS, ARRIVALS, DEPARTURES} from '../data/routes.js?v=7';
+import {ESTIMATES, FLIGHTS} from '../data/estimates.js?v=7';
+import {hoursText} from './format.js?v=7';
 
 export const STAY_LEVELS = [
   {id: 'comfort', label: 'Comfortable'},
@@ -10,6 +10,7 @@ export const STAY_LEVELS = [
 ];
 
 export const countryOf = route => DESTINATIONS[route.stops[0].at].country;
+export const isOffered = route => OFFERED.includes(countryOf(route));
 const toRupees = (country, amount) => amount * ESTIMATES.rupeesPer[COUNTRIES[country].currency];
 const sum = numbers => numbers.reduce((total, number) => total + number, 0);
 

@@ -1,18 +1,20 @@
-import {el, svg, button, busy, toast, problemText} from './dom.js?v=6';
-import {setTimeOfDay} from './questionnaire.js?v=6';
-import {readTogether, moreQuestionsBox} from './results.js?v=6';
-import {copyText, openWhatsApp} from './share.js?v=6';
-import {PEOPLE, partnerOf, coupleNames} from '../data/scales.js?v=6';
-import {COUNTRIES} from '../data/destinations.js?v=6';
-import {WINDOWS} from '../data/estimates.js?v=6';
-import {PHOTO_FOLDER, photoFor, photosOf} from '../data/photos.js?v=6';
-import {STAY_LEVELS, COST_LABELS, weatherAt, stayPerNight} from '../engine/planner.js?v=6';
-import {tastesOf, suggestedTrip, restoredTrip, sameTrip, tripPlan, tripCost, tripDays, tripStops, dayPrices, tripAsText, datedNotes, withNights, withLevel, withPick, withLeave, windowOf, FIRST_LEAVE_DAY, LAST_LEAVE_DAY} from '../engine/package.js?v=6';
-import {BENDS, bendOutcome, bendText} from '../engine/bends.js?v=6';
-import {iterations, dayText, timeText} from '../engine/history.js?v=6';
-import {essentials, combinedProfile} from '../engine/insights.js?v=6';
-import {reasonsFor, unmetEssentials, stopNames, placeLine} from '../engine/explain.js?v=6';
-import {rupees, rupeesInFull, rupeeRange, sentenceCase, lowerFirst, nightsText, hoursText, dateText, spanText, shortDateText, inOurVoice} from '../engine/format.js?v=6';
+import {el, svg, button, busy, toast, problemText} from './dom.js?v=7';
+import {setTimeOfDay} from './questionnaire.js?v=7';
+import {readTogether, moreQuestionsBox} from './results.js?v=7';
+import {copyText, openWhatsApp} from './share.js?v=7';
+import {PEOPLE, partnerOf, coupleNames} from '../data/scales.js?v=7';
+import {COUNTRIES, OFFERED} from '../data/destinations.js?v=7';
+import {ROUTES} from '../data/routes.js?v=7';
+import {WINDOWS} from '../data/estimates.js?v=7';
+import {PHOTO_FOLDER, photoFor, photosOf} from '../data/photos.js?v=7';
+import {STAY_LEVELS, COST_LABELS, weatherAt, stayPerNight, isOffered} from '../engine/planner.js?v=7';
+import {bestVersion} from '../engine/matching.js?v=7';
+import {tastesOf, suggestedTrip, restoredTrip, sameTrip, tripPlan, tripCost, tripDays, tripStops, dayPrices, tripAsText, datedNotes, withNights, withLevel, withPick, withLeave, windowOf, FIRST_LEAVE_DAY, LAST_LEAVE_DAY} from '../engine/package.js?v=7';
+import {BENDS, bendOutcome, bendText} from '../engine/bends.js?v=7';
+import {iterations, dayText, timeText} from '../engine/history.js?v=7';
+import {essentials, combinedProfile} from '../engine/insights.js?v=7';
+import {reasonsFor, unmetEssentials, stopNames, placeLine} from '../engine/explain.js?v=7';
+import {rupees, rupeesInFull, rupeeRange, sentenceCase, lowerFirst, nightsText, hoursText, dateText, spanText, shortDateText, inOurVoice, listOf} from '../engine/format.js?v=7';
 
 const LEG_ICONS = {
   flight: 'M21 3 3 10.5l7 2.5 2.5 7L21 3Z',
@@ -257,10 +259,26 @@ const modelOf = (match, suggested, trip) => ({
 });
 const figuresOf = ({match, plan, cost}) => ({route: match.plan.route.id, nights: plan.nightsAway, total: Math.round(cost.total)});
 
+export const offeredCountries = () => listOf(OFFERED.map(id => COUNTRIES[id].name));
+
+const routeKept = kept => kept && ROUTES.find(({id}) => id === kept.route);
+
+// Newest first. The same answers can lead elsewhere once the planner itself changes, so the trip seen before that gets its own line.
+// Only the newest trip outside the offered countries was in force when the list was cut down, so only that one is followed by a second trip.
+export function tripsSoFar(shared, rankedNow) {
+  const versions = iterations(shared).map(version => ({...version, id: String(version.at)}));
+  const lastElsewhere = versions.findIndex(({kept}) => routeKept(kept) && !isOffered(routeKept(kept)));
+  const overtaken = ({kept}) => routeKept(kept) && kept.route !== (rankedNow || readTogether(shared).ranked)[0].plan.route.id;
+  return versions.flatMap((version, index) => {
+    const movedBy = index === lastElsewhere ? 'fewerCountries' : index === 0 && overtaken(version) ? 'newFacts' : null;
+    return movedBy ? [{...version, kept: null, movedBy}, {...version, id: `${version.id}-before`}] : [version];
+  });
+}
+
 // The trip kept at the time wins. Without one, the answers of that time are worked through again.
 export function tripThen({kept, shared}) {
   const {profiles, ranked} = readTogether(shared);
-  const keptMatch = kept && ranked.find(({plan}) => plan.route.id === kept.route);
+  const keptMatch = routeKept(kept) && bestVersion(routeKept(kept), profiles);
   const match = keptMatch || ranked[0];
   const suggested = suggestedTrip(match, tastesOf(profiles));
   const model = modelOf(match, suggested, suggested);
@@ -271,11 +289,15 @@ export function pastTripScreen({version, store, go, topBar}) {
   setTimeOfDay(0);
   const {model, profiles, figures, asSeen} = tripThen(version);
   const {plan, cost} = model;
-  const settled = Object.values(store.shared.shortlist).some(people => people.length === 2);
+  const bothSaidYes = route => (store.shared.shortlist[route.id] || []).length === 2;
+  const settled = ROUTES.some(route => isOffered(route) && bothSaidYes(route));
+  const stillOffered = isOffered(model.match.plan.route);
   const sameAnswers = version.sentAt[store.person] === store.shared.sentAt[store.person];
   const notes = [
     asSeen ? null : 'Worked out again from what you’d both said by then, with the places and prices in the planner today. It may not be the exact trip you saw.',
-    asSeen && rupees(figures.total) !== rupees(cost.total) ? `That day it came to about ${rupees(figures.total)}. Prices here are today’s.` : null
+    asSeen && rupees(figures.total) !== rupees(cost.total) ? `That day it came to about ${rupees(figures.total)}. Prices here are today’s.` : null,
+    stillOffered ? null : `The planner now looks only at ${offeredCountries()}, so this one is here to look back on.`,
+    !stillOffered && bothSaidYes(model.match.plan.route) ? 'You had both said yes to it.' : null
   ].filter(Boolean);
   const bringBack = () => {
     store.keepTrips({...store.keptTrips(), chosen: model.match.plan.route.id});
@@ -290,7 +312,7 @@ export function pastTripScreen({version, store, go, topBar}) {
         costPart(model, combinedProfile(profiles).limit, hasTwoBudgets(profiles), {lookingBack: true}),
         part('then', 'From here', `This is where you stood at ${timeText(version.at)} on ${dayText(version.at)}.`,
           el('div', {class: 'button-row'},
-            settled ? null : button('Look at this trip again', bringBack, {kind: 'primary'}),
+            settled || !stillOffered ? null : button('Look at this trip again', bringBack, {kind: 'primary'}),
             sameAnswers ? null : button('Your answers then', () => go({name: 'review', id: String(version.sentAt[store.person])}), {kind: 'soft'}),
             button('Our trips so far', () => go({name: 'versions'}), {kind: 'soft'})))),
       creditsPart(model)));
@@ -303,7 +325,8 @@ export function tripScreen({store, go, topBar}) {
   const tastes = tastesOf(profiles);
   const combined = combinedProfile(profiles);
   const twoBudgets = hasTwoBudgets(profiles);
-  const versions = iterations(store.shared);
+  const versions = tripsSoFar(store.shared, ranked);
+  const [latest] = iterations(store.shared);
   const best = ranked[0];
   const matchOf = id => ranked.find(match => match.plan.route.id === id);
   const idOf = match => match.plan.route.id;
@@ -328,9 +351,9 @@ export function tripScreen({store, go, topBar}) {
     const suggested = suggestedTrip(match, tastes);
     return modelOf(match, suggested, restoredTrip(trips[routeId], suggested));
   };
-  if (versions.length && !versions[0].kept) {
+  if (latest && !latest.kept) {
     const suggested = suggestedTrip(best, tastes);
-    store.keepTrip({at: versions[0].at, ...figuresOf(modelOf(best, suggested, suggested))}).catch(() => {});
+    store.keepTrip({at: latest.at, ...figuresOf(modelOf(best, suggested, suggested))}).catch(() => {});
   }
   const bentTo = outcome => {
     const usual = suggestedTrip(matchOf(idOf(outcome.match)), tastes);
