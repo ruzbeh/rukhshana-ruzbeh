@@ -1,5 +1,5 @@
-import {MORE_COUNTRIES} from './countries/index.js?v=7';
-import {OFFERED} from './destinations.js?v=7';
+import {MORE_COUNTRIES} from './countries/index.js?v=8';
+import {OFFERED} from './destinations.js?v=8';
 
 /*
  * Every price, rate and seasonal assumption in one place. These are planning estimates, not quotes.

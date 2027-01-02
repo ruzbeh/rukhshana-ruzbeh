@@ -1,18 +1,19 @@
-import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=7';
-import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=7';
-import {itinerary} from './itinerary.js?v=7';
-import {setTimeOfDay} from './questionnaire.js?v=7';
-import {copyText, openWhatsApp} from './share.js?v=7';
-import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=7';
-import {COUNTRIES} from '../data/destinations.js?v=7';
-import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=7';
-import {plainAnswers} from '../engine/answers.js?v=7';
-import {buildProfile} from '../engine/profile.js?v=7';
-import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=7';
-import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=7';
-import {questionsWorthAsking} from '../engine/discovery.js?v=7';
-import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=7';
-import {listOf, sentenceCase} from '../engine/format.js?v=7';
+import {el, button, icon, list, words, busy, toast, problemText, fill} from './dom.js?v=8';
+import {overlapList, preferenceBars, spectrums, peopleKey, costRanges, costTable} from './charts.js?v=8';
+import {itinerary} from './itinerary.js?v=8';
+import {setTimeOfDay} from './questionnaire.js?v=8';
+import {unsentBox} from './again.js?v=8';
+import {copyText, openWhatsApp} from './share.js?v=8';
+import {PEOPLE, PEOPLE_IDS, partnerOf} from '../data/scales.js?v=8';
+import {COUNTRIES} from '../data/destinations.js?v=8';
+import {ESTIMATES, SOURCES, CHECK_BEFORE_BOOKING} from '../data/estimates.js?v=8';
+import {plainAnswers} from '../engine/answers.js?v=8';
+import {buildProfile} from '../engine/profile.js?v=8';
+import {rankRoutes, topFive, countryLean} from '../engine/matching.js?v=8';
+import {agreements, complements, differences, canCompare, essentials, unknowns, combinedProfile, compareSides} from '../engine/insights.js?v=8';
+import {questionsWorthAsking} from '../engine/discovery.js?v=8';
+import {placeLine, profileAsText, stopNames} from '../engine/explain.js?v=8';
+import {listOf, sentenceCase} from '../engine/format.js?v=8';
 
 const MOST_ROUNDS = 3;
 
@@ -229,7 +230,7 @@ export function resultsScreen({store, go, topBar}) {
     el('main', {class: 'results'},
       el('h1', {class: 'unseen', tabindex: -1}, 'How this was worked out'),
       el('p', {class: 'back-to-trip no-print'}, button('Back to our trip', () => go({name: 'trip'}), {kind: 'soft', iconName: 'back'})),
-      store.mine.changedSinceSubmit ? el('div', {class: 'more-questions no-print'}, el('h3', {}, 'You’ve changed some answers'), el('p', {}, 'They won’t count until you send them again.'), button('Look and send', () => go({name: 'review'}), {kind: 'primary'})) : null,
+      unsentBox({store, go}),
       personalityPart(combined, lean.quiet),
       agreePart(profiles),
       differPart(profiles),

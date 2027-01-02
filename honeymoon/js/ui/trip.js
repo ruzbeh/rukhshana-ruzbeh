@@ -1,20 +1,21 @@
-import {el, svg, button, busy, toast, problemText} from './dom.js?v=7';
-import {setTimeOfDay} from './questionnaire.js?v=7';
-import {readTogether, moreQuestionsBox} from './results.js?v=7';
-import {copyText, openWhatsApp} from './share.js?v=7';
-import {PEOPLE, partnerOf, coupleNames} from '../data/scales.js?v=7';
-import {COUNTRIES, OFFERED} from '../data/destinations.js?v=7';
-import {ROUTES} from '../data/routes.js?v=7';
-import {WINDOWS} from '../data/estimates.js?v=7';
-import {PHOTO_FOLDER, photoFor, photosOf} from '../data/photos.js?v=7';
-import {STAY_LEVELS, COST_LABELS, weatherAt, stayPerNight, isOffered} from '../engine/planner.js?v=7';
-import {bestVersion} from '../engine/matching.js?v=7';
-import {tastesOf, suggestedTrip, restoredTrip, sameTrip, tripPlan, tripCost, tripDays, tripStops, dayPrices, tripAsText, datedNotes, withNights, withLevel, withPick, withLeave, windowOf, FIRST_LEAVE_DAY, LAST_LEAVE_DAY} from '../engine/package.js?v=7';
-import {BENDS, bendOutcome, bendText} from '../engine/bends.js?v=7';
-import {iterations, dayText, timeText} from '../engine/history.js?v=7';
-import {essentials, combinedProfile} from '../engine/insights.js?v=7';
-import {reasonsFor, unmetEssentials, stopNames, placeLine} from '../engine/explain.js?v=7';
-import {rupees, rupeesInFull, rupeeRange, sentenceCase, lowerFirst, nightsText, hoursText, dateText, spanText, shortDateText, inOurVoice, listOf} from '../engine/format.js?v=7';
+import {el, svg, button, busy, toast, problemText} from './dom.js?v=8';
+import {setTimeOfDay} from './questionnaire.js?v=8';
+import {readTogether, moreQuestionsBox} from './results.js?v=8';
+import {unsentBox} from './again.js?v=8';
+import {copyText, openWhatsApp} from './share.js?v=8';
+import {PEOPLE, partnerOf, coupleNames} from '../data/scales.js?v=8';
+import {COUNTRIES, OFFERED} from '../data/destinations.js?v=8';
+import {ROUTES} from '../data/routes.js?v=8';
+import {WINDOWS} from '../data/estimates.js?v=8';
+import {PHOTO_FOLDER, photoFor, photosOf} from '../data/photos.js?v=8';
+import {STAY_LEVELS, COST_LABELS, weatherAt, stayPerNight, isOffered} from '../engine/planner.js?v=8';
+import {bestVersion} from '../engine/matching.js?v=8';
+import {tastesOf, suggestedTrip, restoredTrip, sameTrip, tripPlan, tripCost, tripDays, tripStops, dayPrices, tripAsText, datedNotes, withNights, withLevel, withPick, withLeave, windowOf, FIRST_LEAVE_DAY, LAST_LEAVE_DAY} from '../engine/package.js?v=8';
+import {BENDS, bendOutcome, bendText} from '../engine/bends.js?v=8';
+import {iterations, dayText, timeText} from '../engine/history.js?v=8';
+import {essentials, combinedProfile} from '../engine/insights.js?v=8';
+import {reasonsFor, unmetEssentials, stopNames, placeLine} from '../engine/explain.js?v=8';
+import {rupees, rupeesInFull, rupeeRange, sentenceCase, lowerFirst, nightsText, hoursText, dateText, spanText, shortDateText, inOurVoice, listOf} from '../engine/format.js?v=8';
 
 const LEG_ICONS = {
   flight: 'M21 3 3 10.5l7 2.5 2.5 7L21 3Z',
@@ -222,7 +223,8 @@ function othersPart(others, markOf, versionCount) {
       markOf(match) ? el('span', {class: 'other-mark'}, markOf(match)) : null,
       el('span', {class: 'other-facts'}, `${COUNTRIES[match.plan.country].name} · ${nightsText(match.plan.nightsAway)} · about ${rupees(match.cost.total)}`)))),
     el('button', {...tap('worked'), class: 'button button-text'}, 'How this was worked out'),
-    versionCount > 1 ? el('button', {...tap('versions'), class: 'button button-text'}, `Earlier trips (${versionCount - 1})`) : null);
+    versionCount > 1 ? el('button', {...tap('versions'), class: 'button button-text'}, `Earlier trips (${versionCount - 1})`) : null,
+    el('button', {...tap('again'), class: 'button button-text'}, 'Answer the questions again'));
 }
 
 function yesPart({plan}, saidYes, person) {
@@ -363,7 +365,7 @@ export function tripScreen({store, go, topBar}) {
 
   function headline({plan}) {
     const country = COUNTRIES[plan.country].name;
-    if (saidYes(routeId).length === 2) return {headline: `We’re going to ${country}`};
+    if (saidYes(routeId).length === 2) return {headline: `We’re going to ${country}`, notes: routeId === idOf(best) ? [] : [`Our answers now point to ${orderLine(stopNames(best.plan))}. It’s further down.`]};
     const elsewhere = ranked.find(match => idOf(match) !== routeId && saidYes(idOf(match)).includes(partner));
     const notes = elsewhere ? [`${PEOPLE[partner].name} has said yes to ${orderLine(stopNames(elsewhere.plan))}. It’s further down.`] : [];
     if (routeId !== idOf(best)) return {headline: plan.country === best.plan.country ? `${country}, another way` : `What about ${country}?`, notes: elsewhere === best ? notes : [...notes, `Our best fit is still ${orderLine(stopNames(best.plan))}. It’s further down.`]};
@@ -445,6 +447,7 @@ export function tripScreen({store, go, topBar}) {
     goto: ({target}) => moveTo(target),
     worked: () => go({name: 'results'}),
     versions: () => go({name: 'versions'}),
+    again: () => go({name: 'again'}),
     send: () => openWhatsApp(tripAsText(model.trip, model.suggested)),
     copy: () => copyText(tripAsText(model.trip, model.suggested), 'Plan copied'),
     yes: (details, target) => answer(target, true),
@@ -457,11 +460,8 @@ export function tripScreen({store, go, topBar}) {
   };
 
   const questions = moreQuestionsBox({together, store, go});
-  const changedAnswers = store.mine.changedSinceSubmit
-    ? el('div', {class: 'more-questions'}, el('h3', {}, 'You’ve changed some answers'), el('p', {}, 'They won’t count until you send them again.'), button('Look and send', () => go({name: 'review'}), {kind: 'primary'}))
-    : null;
 
   return el('div', {class: 'screen screen-trip'},
     topBar({title: 'Our Little Escape', detail: ''}),
-    el('main', {class: 'trip', on: {click: onTap}}, top, changedAnswers, waiting ? questions : null, middle, waiting ? null : questions, end));
+    el('main', {class: 'trip', on: {click: onTap}}, top, unsentBox({store, go}), waiting ? questions : null, middle, waiting ? null : questions, end));
 }

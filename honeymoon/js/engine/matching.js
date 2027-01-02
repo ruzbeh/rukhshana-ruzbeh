@@ -1,6 +1,6 @@
-import {ROUTES} from '../data/routes.js?v=7';
-import {EXPERIENCES, STAY_QUALITIES, SETTINGS} from '../data/scales.js?v=7';
-import {planRoute, costOf, effortOf, restShareFor, nightLimits, weatherAt, crowdAt, isOffered, STAY_LEVELS} from './planner.js?v=7';
+import {ROUTES} from '../data/routes.js?v=8';
+import {EXPERIENCES, STAY_QUALITIES, SETTINGS} from '../data/scales.js?v=8';
+import {planRoute, costOf, effortOf, restShareFor, nightLimits, weatherAt, crowdAt, isOffered, STAY_LEVELS} from './planner.js?v=8';
 
 /*
  * How a route is judged, in order:

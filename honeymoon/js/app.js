@@ -1,12 +1,13 @@
-import {openStore, isSessionId} from './session.js?v=7';
-import {el, icon, toast, busy, problemText} from './ui/dom.js?v=7';
-import {questionScreen, reviewScreen, firstOpenQuestion, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=7';
-import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=7';
-import {resultsScreen} from './ui/results.js?v=7';
-import {tripScreen} from './ui/trip.js?v=7';
-import {versionsScreen} from './ui/past.js?v=7';
-import {moreScreen} from './ui/more.js?v=7';
-import {PEOPLE, partnerOf} from './data/scales.js?v=7';
+import {openStore, isSessionId} from './session.js?v=8';
+import {el, icon, toast, busy, problemText} from './ui/dom.js?v=8';
+import {questionScreen, reviewScreen, nextToAnswer, knownQuestion, SAVE_WORDS} from './ui/questionnaire.js?v=8';
+import {welcomeScreen, whoScreen, pinScreen, introScreen, waitingScreen, loadingScreen, problemScreen, openMenu} from './ui/entry.js?v=8';
+import {resultsScreen} from './ui/results.js?v=8';
+import {tripScreen} from './ui/trip.js?v=8';
+import {versionsScreen} from './ui/past.js?v=8';
+import {moreScreen} from './ui/more.js?v=8';
+import {againScreen} from './ui/again.js?v=8';
+import {PEOPLE, partnerOf} from './data/scales.js?v=8';
 
 const CHECK_PARTNER_EVERY_MS = 45000;
 const stage = document.getElementById('app');
@@ -54,7 +55,7 @@ const SCREENS = {
     if (store.mine.pinResetAt) toast('Your PIN was reset, so this is your new one.');
     go(home(), {replace: true});
   }}),
-  intro: () => introScreen({store, topBar, start: () => go(resume())}),
+  intro: () => introScreen({store, topBar, start: () => go(nextToAnswer(store))}),
   question: () => {
     const question = knownQuestion(route.id);
     return question ? questionScreen({question, store, reviewing: Boolean(route.reviewing), go, topBar}) : reviewScreen({store, go, submit, topBar});
@@ -63,6 +64,7 @@ const SCREENS = {
   waiting: () => waitingScreen({store, go, topBar}),
   trip: () => tripScreen({store, go, topBar}),
   results: () => resultsScreen({store, go, topBar}),
+  again: () => againScreen({store, go, topBar}),
   versions: () => versionsScreen({store, go, topBar, at: route.id}),
   more: () => moreScreen({store, go, topBar}) || tripScreen({store, go, topBar}),
   problem: () => problemScreen({error: route.error, retry: start, startOver: () => {
@@ -90,20 +92,17 @@ function go(next, {replace = false} = {}) {
   render();
 }
 
-function resume() {
-  const open = firstOpenQuestion(store.settled());
-  return open ? {name: 'question', id: open.id} : {name: 'review'};
-}
-
 function home() {
   if (store.shared) return {name: 'trip'};
   if (store.mine?.submittedAt) return store.mine.changedSinceSubmit ? {name: 'review'} : {name: 'waiting'};
-  return store.progress().answered ? resume() : {name: 'intro'};
+  return store.progress().answered ? nextToAnswer(store) : {name: 'intro'};
 }
 
 const submit = target => busy(target, async () => {
   try {
+    const sentBefore = store.mine?.submittedAt;
     await store.submit();
+    if (store.mine.submittedAt !== sentBefore) store.keepTrips({...store.keptTrips(), chosen: null});
     go(store.shared ? {name: 'trip'} : {name: 'waiting'});
   } catch (error) { toast(problemText(error)); }
 });
@@ -163,13 +162,13 @@ async function start() {
   }
 }
 
-const NEEDS_PERSON = ['intro', 'question', 'review', 'waiting', 'trip', 'results', 'more', 'versions'];
+const NEEDS_PERSON = ['intro', 'question', 'review', 'waiting', 'trip', 'results', 'more', 'versions', 'again'];
 window.addEventListener('popstate', event => {
   if (sessionInLink() && sessionInLink() !== store.session) return start();
   const next = event.state;
   if (!next || (NEEDS_PERSON.includes(next.name) && !store.token)) return start();
   if (['pin', 'who', 'welcome'].includes(next.name) && store.token) route = home();
-  else if (['trip', 'results', 'more', 'versions'].includes(next.name) && !store.shared) route = home();
+  else if (['trip', 'results', 'more', 'versions', 'again'].includes(next.name) && !store.shared) route = home();
   else route = next;
   return render();
 });

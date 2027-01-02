@@ -1,13 +1,13 @@
-import {el, button, icon} from './dom.js?v=7';
-import {setTimeOfDay, differencesBetween} from './questionnaire.js?v=7';
-import {tripThen, tripsSoFar, offeredCountries, pastTripScreen} from './trip.js?v=7';
-import {PEOPLE} from '../data/scales.js?v=7';
-import {COUNTRIES, DESTINATIONS} from '../data/destinations.js?v=7';
-import {ROUTES} from '../data/routes.js?v=7';
-import {countryOf} from '../engine/planner.js?v=7';
-import {dayText, timeText} from '../engine/history.js?v=7';
-import {placeLine} from '../engine/explain.js?v=7';
-import {rupees, nightsText, listOf} from '../engine/format.js?v=7';
+import {el, button, icon} from './dom.js?v=8';
+import {setTimeOfDay, differencesBetween} from './questionnaire.js?v=8';
+import {tripThen, tripsSoFar, offeredCountries, pastTripScreen} from './trip.js?v=8';
+import {PEOPLE} from '../data/scales.js?v=8';
+import {COUNTRIES, DESTINATIONS} from '../data/destinations.js?v=8';
+import {ROUTES} from '../data/routes.js?v=8';
+import {countryOf} from '../engine/planner.js?v=8';
+import {dayText, timeText} from '../engine/history.js?v=8';
+import {placeLine} from '../engine/explain.js?v=8';
+import {rupees, nightsText, listOf} from '../engine/format.js?v=8';
 
 function whyItMoved({movedBy, first, changedBy, rounds, shared}, before) {
   if (movedBy === 'fewerCountries') return `Same answers. The planner now looks only at ${offeredCountries()}`;
@@ -47,5 +47,7 @@ export function versionsScreen({store, go, topBar, at}) {
           el('span', {class: 'version-why'}, whyItMoved(version, versions[index + 1])),
           icon('back')));
       })),
-      el('div', {class: 'review-send'}, button('Back to our trip', () => go({name: 'trip'}), {kind: 'soft', iconName: 'back'}))));
+      el('div', {class: 'review-send'}, el('div', {class: 'button-row'},
+        button('Answer the questions again', () => go({name: 'again'}), {kind: 'primary'}),
+        button('Back to our trip', () => go({name: 'trip'}), {kind: 'soft', iconName: 'back'})))));
 }

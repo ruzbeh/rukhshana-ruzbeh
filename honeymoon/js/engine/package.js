@@ -1,9 +1,9 @@
-import {DESTINATIONS} from '../data/destinations.js?v=7';
-import {ROUTES} from '../data/routes.js?v=7';
-import {WINDOWS} from '../data/estimates.js?v=7';
-import {STAY_LEVELS, planRoute, costOf, dayByDay, nightLimits} from './planner.js?v=7';
-import {placeLine} from './explain.js?v=7';
-import {rupees, rupeeRange, sentenceCase, nightsText, dateText, spanText, shortDateText, inOurVoice} from './format.js?v=7';
+import {DESTINATIONS} from '../data/destinations.js?v=8';
+import {ROUTES} from '../data/routes.js?v=8';
+import {WINDOWS} from '../data/estimates.js?v=8';
+import {STAY_LEVELS, planRoute, costOf, dayByDay, nightLimits} from './planner.js?v=8';
+import {placeLine} from './explain.js?v=8';
+import {rupees, rupeeRange, sentenceCase, nightsText, dateText, spanText, shortDateText, inOurVoice} from './format.js?v=8';
 
 const TRIP_YEAR = 2027;
 const MARCH = 2;

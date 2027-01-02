@@ -1,4 +1,4 @@
-import {toast} from './dom.js?v=7';
+import {toast} from './dom.js?v=8';
 
 export const privateLink = session => `${location.origin}${location.pathname}#s=${session}`;
 

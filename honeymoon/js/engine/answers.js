@@ -1,5 +1,5 @@
-import {QUESTIONS, optionsOf} from '../data/questions.js?v=7';
-import {SCALES} from '../data/scales.js?v=7';
+import {QUESTIONS, optionsOf} from '../data/questions.js?v=8';
+import {SCALES} from '../data/scales.js?v=8';
 
 export const visibleQuestions = answers => QUESTIONS.filter(question => !question.showIf || question.showIf(answers));
 
@@ -15,6 +15,8 @@ export function progressOf(answers) {
   const required = visibleQuestions(answers).filter(question => !question.optional);
   return {answered: required.filter(question => isAnswered(question, answers)).length, total: required.length};
 }
+
+export const leftOpenSince = (sent, now) => visibleQuestions(now).filter(question => !question.optional && isAnswered(question, sent) && !isAnswered(question, now));
 
 // The number shown to the person: follow-ups share the number of the question that led to them, so the total never grows.
 export function numberOf(question, answers) {

@@ -1,10 +1,10 @@
-import {questionById} from '../data/questions.js?v=7';
-import {PEOPLE_IDS} from '../data/scales.js?v=7';
-import {COUNTRIES} from '../data/destinations.js?v=7';
-import {buildProfile} from './profile.js?v=7';
-import {rankRoutes, countryLean} from './matching.js?v=7';
-import {stopNames} from './explain.js?v=7';
-import {listOf, lowerFirst, nightsText, rupees} from './format.js?v=7';
+import {questionById} from '../data/questions.js?v=8';
+import {PEOPLE_IDS} from '../data/scales.js?v=8';
+import {COUNTRIES} from '../data/destinations.js?v=8';
+import {buildProfile} from './profile.js?v=8';
+import {rankRoutes, countryLean} from './matching.js?v=8';
+import {stopNames} from './explain.js?v=8';
+import {listOf, lowerFirst, nightsText, rupees} from './format.js?v=8';
 
 const BUDGETS = questionById('budget').options.filter(option => option.limit);
 const budgetStep = answers => BUDGETS.findIndex(option => option.id === answers.budget);

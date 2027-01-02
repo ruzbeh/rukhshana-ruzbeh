@@ -1,6 +1,6 @@
-import {ENDPOINT} from './config.js?v=7';
-import {useNames} from './data/scales.js?v=7';
-import {plainAnswers, settledAnswers, progressOf} from './engine/answers.js?v=7';
+import {ENDPOINT} from './config.js?v=8';
+import {useNames} from './data/scales.js?v=8';
+import {plainAnswers, settledAnswers, progressOf} from './engine/answers.js?v=8';
 
 const CURRENT = 'little-escape:current';
 const SAVE_AFTER_MS = 1200;
@@ -174,6 +174,15 @@ export function openStore({onSync = () => {}, onLocked = () => {}} = {}) {
       timer = setTimeout(quietly, SAVE_AFTER_MS);
     },
     settled: () => settledAnswers(plainAnswers(store.answers)),
+    sent: () => settledAnswers(plainAnswers(store.shared?.answers[store.person])),
+    startBlank: () => Object.keys(plainAnswers(store.answers)).forEach(id => store.set(id, null)),
+    useSent({onlyForOpen = false} = {}) {
+      const [sent, now] = [plainAnswers(store.shared.answers[store.person]), plainAnswers(store.answers)];
+      const given = store.settled();
+      [...new Set([...Object.keys(sent), ...Object.keys(now)])]
+        .filter(id => onlyForOpen ? given[id] === undefined : JSON.stringify(sent[id]) !== JSON.stringify(now[id]))
+        .forEach(id => store.set(id, sent[id] ?? null));
+    },
     progress,
     hasUnsent: () => unsent.size > 0,
     saveNow: () => send(),

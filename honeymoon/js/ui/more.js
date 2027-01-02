@@ -1,9 +1,9 @@
-import {el, button, busy, problemText} from './dom.js?v=7';
-import {inputFor} from './inputs.js?v=7';
-import {skyline, setTimeOfDay} from './questionnaire.js?v=7';
-import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=7';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=7';
-import {hasScene} from './scenes.js?v=7';
+import {el, button, busy, problemText} from './dom.js?v=8';
+import {inputFor} from './inputs.js?v=8';
+import {skyline, setTimeOfDay} from './questionnaire.js?v=8';
+import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=8';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=8';
+import {hasScene} from './scenes.js?v=8';
 
 const sceneNameFor = (kind, option) => hasScene(`${kind}.${option}`) ? `${kind}.${option}` : null;
 

@@ -1,10 +1,10 @@
-import {el, button, icon, svg, words} from './dom.js?v=7';
-import {inputFor} from './inputs.js?v=7';
-import {QUESTIONS, SECTIONS} from '../data/questions.js?v=7';
-import {PEOPLE, partnerOf} from '../data/scales.js?v=7';
-import {visibleQuestions, isAnswered, describeAnswer, numberOf, settledAnswers, plainAnswers} from '../engine/answers.js?v=7';
-import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=7';
-import {earlierVersions, dayText, timeText} from '../engine/history.js?v=7';
+import {el, button, icon, svg, words} from './dom.js?v=8';
+import {inputFor} from './inputs.js?v=8';
+import {QUESTIONS, SECTIONS} from '../data/questions.js?v=8';
+import {PEOPLE, partnerOf} from '../data/scales.js?v=8';
+import {visibleQuestions, isAnswered, leftOpenSince, describeAnswer, numberOf, settledAnswers, plainAnswers} from '../engine/answers.js?v=8';
+import {FOLLOW_UPS, askOf, isKnownFollowUp} from '../engine/followups.js?v=8';
+import {earlierVersions, dayText, timeText} from '../engine/history.js?v=8';
 
 const SETTLE_MS = 320;
 export const FEWEST_ANSWERS = 8;
@@ -38,7 +38,7 @@ export function questionScreen({question, store, reviewing, go, topBar}) {
   const moveBack = () => {
     if (reviewing) return go({name: 'review'});
     const before = listNow()[index - 1];
-    return go(before ? {name: 'question', id: before.id} : {name: 'intro'});
+    return go(before ? {name: 'question', id: before.id} : {name: store.shared ? 'again' : 'intro'});
   };
 
   const nextButton = button('Skip', moveOn, {kind: 'primary'});
@@ -148,6 +148,11 @@ export function reviewScreen({store, go, submit, topBar, earlier}) {
 
   const groups = bySection(visible);
   const enough = answered >= FEWEST_ANSWERS;
+  const openAgain = leftOpenSince(store.sent(), answers).length;
+  const useEarlier = () => {
+    store.useSent({onlyForOpen: true});
+    go({name: 'review'}, {replace: true});
+  };
   const send = button(sentBefore ? 'Send my changes' : 'Send my answers', event => submit(event.currentTarget), {kind: 'primary', disabled: !enough});
   return el('div', {class: 'screen screen-review'},
     topBar({title: 'Your answers', detail: ''}),
@@ -166,6 +171,8 @@ export function reviewScreen({store, go, submit, topBar, earlier}) {
       extraRounds(store),
       earlierList(versions, answers, go),
       el('div', {class: 'review-send'},
+        openAgain ? [words(`${openAgain === 1 ? 'One question you answered last time is' : `${openAgain} questions you answered last time are`} open now. Sent like this, we’ll treat ${openAgain === 1 ? 'it' : 'them'} as unknown.`),
+          button(openAgain === 1 ? 'Use my last answer for it' : 'Use my last answers for those', useEarlier, {kind: 'soft'})] : null,
         words(!enough ? `Answer at least ${FEWEST_ANSWERS} questions, and you can send them.`
           : sentBefore ? 'Sending again updates the comparison for both of you.'
             : `${partner} sees nothing until you’ve both sent your answers. You can still change them later.`),
@@ -173,4 +180,8 @@ export function reviewScreen({store, go, submit, topBar, earlier}) {
 }
 
 export const firstOpenQuestion = answers => visibleQuestions(answers).find(question => !question.optional && !isAnswered(question, answers)) || null;
+export function nextToAnswer(store) {
+  const open = firstOpenQuestion(store.settled());
+  return open ? {name: 'question', id: open.id} : {name: 'review'};
+}
 export const knownQuestion = id => QUESTIONS.find(question => question.id === id) || null;
